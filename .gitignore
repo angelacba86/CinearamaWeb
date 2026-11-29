@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Boletos PDF generados en pruebas locales
+wwwroot/boletos/*.pdf
