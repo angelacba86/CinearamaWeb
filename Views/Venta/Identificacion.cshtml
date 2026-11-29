@@ -12,20 +12,21 @@
                 </div>
                 <div class="card-body p-4">
 
-                    <ul class="nav nav-pills nav-justified mb-4" id="identificacionTab" role="tablist">
+                    <!-- UI/UX REFACTOR: Tabs responsivas sin bg-danger hardcodeado -->
+                    <ul class="nav nav-pills flex-column flex-sm-row nav-fill gap-2 mb-4" id="identificacionTab" role="tablist">
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link active text-white fw-bold bg-danger" id="login-tab" data-bs-toggle="pill" data-bs-target="#login" type="button" role="tab">
-                                🔑 Iniciar Sesión
+                            <button class="nav-link active fw-bold w-100" id="login-tab" data-bs-toggle="pill" data-bs-target="#login" type="button" role="tab">
+                                <i class="bi bi-box-arrow-in-right me-1"></i>Iniciar Sesión
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link text-white fw-bold" id="registro-tab" data-bs-toggle="pill" data-bs-target="#registro" type="button" role="tab">
-                                📝 Regístrate
+                            <button class="nav-link fw-bold w-100" id="registro-tab" data-bs-toggle="pill" data-bs-target="#registro" type="button" role="tab">
+                                <i class="bi bi-person-plus-fill me-1"></i>Regístrate
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
-                            <button class="nav-link text-white fw-bold" id="invitado-tab" data-bs-toggle="pill" data-bs-target="#invitado" type="button" role="tab">
-                                🎟️ Invitado
+                            <button class="nav-link fw-bold w-100" id="invitado-tab" data-bs-toggle="pill" data-bs-target="#invitado" type="button" role="tab">
+                                <i class="bi bi-ticket-perforated-fill me-1"></i>Invitado
                             </button>
                         </li>
                     </ul>
@@ -37,11 +38,11 @@
                         <div class="tab-pane fade show active" id="login" role="tabpanel">
                             <form id="formLogin" onsubmit="procesarLogin(event)">
                                 <div class="mb-3">
-                                    <label class="form-label text-white">Correo Electrónico</label>
+                                    <label for="loginEmail" class="form-label text-white">Correo Electrónico</label>
                                     <input type="email" id="loginEmail" class="form-control bg-secondary text-white border-0" placeholder="correo@ejemplo.com" required>
                                 </div>
                                 <div class="mb-4">
-                                    <label class="form-label text-white">Contraseña</label>
+                                    <label for="loginPassword" class="form-label text-white">Contraseña</label>
                                     <input type="password" id="loginPassword" class="form-control bg-secondary text-white border-0" placeholder="••••••••" required>
                                 </div>
                                 <button type="submit" id="btnLogin" class="btn btn-danger w-100 btn-lg fw-bold">
@@ -54,30 +55,30 @@
                             <form id="formRegistro" onsubmit="procesarRegistro(event)">
                                 <div class="row">
                                     <div class="col-md-6 mb-3">
-                                        <label class="form-label text-white">Nombres</label>
+                                        <label for="regNombre" class="form-label text-white">Nombres</label>
                                         <input type="text" id="regNombre" class="form-control bg-secondary text-white border-0" placeholder="Nombre" required>
                                     </div>
                                     <div class="col-md-6 mb-3">
-                                        <label class="form-label text-white">Apellidos</label>
+                                        <label for="regApellido" class="form-label text-white">Apellidos</label>
                                         <input type="text" id="regApellido" class="form-control bg-secondary text-white border-0" placeholder="Apellido" required>
                                     </div>
                                 </div>
                                 <div class="mb-3">
-                                    <label class="form-label text-white">Correo Electrónico</label>
+                                    <label for="regEmail" class="form-label text-white">Correo Electrónico</label>
                                     <input type="email" id="regEmail" class="form-control bg-secondary text-white border-0" placeholder="correo@ejemplo.com" required>
                                 </div>
                                 <div class="row">
                                     <div class="col-md-6 mb-3">
-                                        <label class="form-label text-white">Teléfono (opcional)</label>
+                                        <label for="regTelefono" class="form-label text-white">Teléfono (opcional)</label>
                                         <input type="tel" id="regTelefono" class="form-control bg-secondary text-white border-0" placeholder="999 999 999">
                                     </div>
                                     <div class="col-md-6 mb-3">
-                                        <label class="form-label text-white">Fecha de Nacimiento</label>
+                                        <label for="regFechaNacimiento" class="form-label text-white">Fecha de Nacimiento</label>
                                         <input type="date" id="regFechaNacimiento" class="form-control bg-secondary text-white border-0" required>
                                     </div>
                                 </div>
                                 <div class="mb-4">
-                                    <label class="form-label text-white">Contraseña</label>
+                                    <label for="regPassword" class="form-label text-white">Contraseña</label>
                                     <input type="password" id="regPassword" class="form-control bg-secondary text-white border-0" placeholder="Mínimo 6 caracteres" required minlength="6">
                                 </div>
                                 <button type="submit" id="btnRegistro" class="btn btn-danger w-100 btn-lg fw-bold">
@@ -89,11 +90,11 @@
                         <div class="tab-pane fade text-center py-3" id="invitado" role="tabpanel">
                             <div class="p-3 mb-4 rounded-3 text-start" style="background-color: #1a1a1a; border: 1px solid rgba(220, 53, 69, 0.4); color: #ffffff;">
                                 <p class="mb-0 small">
-                                    ℹ️ Comprarás como invitado sin acumular <strong>Puntos Cinerama</strong>. Puedes registrarte en cualquier otro momento.
+                                    <i class="bi bi-info-circle-fill text-danger me-1"></i>Comprarás como invitado sin acumular <strong>Puntos Cinerama</strong>. Puedes registrarte en cualquier otro momento.
                                 </p>
                             </div>
                             <button type="button" class="btn btn-outline-light btn-lg w-100 fw-bold" onclick="continuarComoInvitado()">
-                                SEGUIR COMO INVITADO ➔
+                                SEGUIR COMO INVITADO <i class="bi bi-arrow-right ms-1"></i>
                             </button>
                         </div>
 
@@ -105,7 +106,59 @@
     </div>
 </div>
 
+<!-- MODAL HU08: ONBOARDING DE PREFERENCIAS CINÉFILAS -->
+<div class="modal fade" id="modalOnboardingPreferencias" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-dark text-white border-danger">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="bi bi-film me-2"></i>¡Bienvenido a Cinerama! Cuéntanos tus gustos cinéfilos</h5>
+            </div>
+            <div class="modal-body p-4">
+                <p class="text-white-50 mb-3">
+                    Selecciona <strong>al menos 3 géneros favoritos</strong> para personalizar tus recomendaciones con nuestro asistente inteligente.
+                </p>
+
+                <div id="alertOnboarding" class="alert d-none"></div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-semibold text-warning">1. Géneros Favoritos (<span id="contadorGeneros">0</span> seleccionados)</label>
+                    <div id="chipsGenerosOnboarding" class="d-flex flex-wrap gap-2"></div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="selFormatoOnboarding" class="form-label fw-semibold text-warning">2. Formato Preferido</label>
+                        <select id="selFormatoOnboarding" class="form-select bg-secondary text-white border-0">
+                            <option value="2D - Subtitulada">2D - Subtitulada</option>
+                            <option value="2D - Doblada">2D - Doblada</option>
+                            <option value="3D - Subtitulada">3D - Subtitulada</option>
+                            <option value="3D - Doblada">3D - Doblada</option>
+                            <option value="XD - Subtitulada">XD - Subtitulada</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="selSedeOnboarding" class="form-label fw-semibold text-warning">3. Sede Habitual</label>
+                        <select id="selSedeOnboarding" class="form-select bg-secondary text-white border-0">
+                            <option value="">Cualquier sede</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary justify-content-between">
+                <button type="button" class="btn btn-outline-light" onclick="completarMasTarde()">
+                    Completar más tarde
+                </button>
+                <button type="button" id="btnGuardarOnboarding" class="btn btn-danger fw-bold px-4" onclick="guardarPreferenciasOnboarding()">
+                    Guardar preferencias y continuar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <script>
+    let generosSeleccionadosOnboarding = new Set();
+
     function mostrarAlerta(mensaje, tipo = "danger") {
         const box = document.getElementById("alertBox");
         box.className = `alert alert-${tipo}`;
@@ -124,7 +177,7 @@
         const email = document.getElementById("loginEmail").value.trim();
         const password = document.getElementById("loginPassword").value;
 
-        setCargando("btnLogin", true, "INGRESAR Y CONTINUAR AL PAGO");
+        setCargando("btnLogin", true, "INGRESAR");
 
         try {
             const res = await fetch("/Account/Login", {
@@ -137,7 +190,7 @@
 
             if (!data.exito) {
                 mostrarAlerta(data.mensaje || "Correo o contraseña incorrectos.");
-                setCargando("btnLogin", false, "INGRESAR Y CONTINUAR AL PAGO");
+                setCargando("btnLogin", false, "INGRESAR");
                 return;
             }
 
@@ -146,97 +199,180 @@
         } catch (err) {
             console.error(err);
             mostrarAlerta("No se pudo conectar con el servidor. Intenta nuevamente.");
-            setCargando("btnLogin", false, "INGRESAR Y CONTINUAR AL PAGO");
+            setCargando("btnLogin", false, "INGRESAR");
         }
     }
 
- async function procesarRegistro(e) {
-    e.preventDefault();
-    const nombre = document.getElementById("regNombre").value.trim();
-    const apellido = document.getElementById("regApellido").value.trim();
-    const email = document.getElementById("regEmail").value.trim();
-    const telefono = document.getElementById("regTelefono").value.trim();
-    const fechaNacimiento = document.getElementById("regFechaNacimiento").value;
-    const password = document.getElementById("regPassword").value;
+    async function procesarRegistro(e) {
+        e.preventDefault();
+        const nombre = document.getElementById("regNombre").value.trim();
+        const apellido = document.getElementById("regApellido").value.trim();
+        const email = document.getElementById("regEmail").value.trim();
+        const telefono = document.getElementById("regTelefono").value.trim();
+        const fechaNacimiento = document.getElementById("regFechaNacimiento").value;
+        const password = document.getElementById("regPassword").value;
 
-    if (!fechaNacimiento) {
-        mostrarAlerta("Por favor ingresa tu fecha de nacimiento.");
-        return;
-    }
+        if (!fechaNacimiento) {
+            mostrarAlerta("Por favor ingresa tu fecha de nacimiento.");
+            return;
+        }
 
-    setCargando("btnRegistro", true, "REGISTRARME Y CONTINUAR");
+        setCargando("btnRegistro", true, "REGISTRARME Y CONTINUAR");
 
-    try {
-        const res = await fetch("/Account/Registrar", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                Nombre: nombre,
-                Apellido: apellido,
-                Email: email,
-                Password: password,
-                Telefono: telefono || null,
-                FechaNacimiento: fechaNacimiento
-            })
-        });
+        try {
+            const res = await fetch("/Account/Registrar", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    Nombre: nombre,
+                    Apellido: apellido,
+                    Email: email,
+                    Password: password,
+                    Telefono: telefono || null,
+                    FechaNacimiento: fechaNacimiento
+                })
+            });
 
-        const data = await res.json();
+            const data = await res.json();
 
-        if (!data.exito) {
-            mostrarAlerta(data.mensaje || "No se pudo completar el registro.");
+            if (!data.exito) {
+                mostrarAlerta(data.mensaje || "No se pudo completar el registro.");
+                setCargando("btnRegistro", false, "REGISTRARME Y CONTINUAR");
+                return;
+            }
+
+            // Registro exitoso: iniciar sesión automáticamente
+            const resLogin = await fetch("/Account/Login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ Email: email, Password: password })
+            });
+            const dataLogin = await resLogin.json();
+
+            if (dataLogin.exito) {
+                sessionStorage.setItem("tipoUsuario", "Registrado");
+                await abrirModalOnboarding();
+                return;
+            }
+
+            mostrarAlerta("¡Registro exitoso! Ahora inicia sesión para continuar.", "success");
+            setTimeout(() => {
+                document.getElementById("login-tab").click();
+                document.getElementById("loginEmail").value = email;
+            }, 1200);
             setCargando("btnRegistro", false, "REGISTRARME Y CONTINUAR");
-            return;
+        } catch (err) {
+            console.error(err);
+            mostrarAlerta("No se pudo conectar con el servidor. Intenta nuevamente.");
+            setCargando("btnRegistro", false, "REGISTRARME Y CONTINUAR");
         }
-
-        // Registro exitoso: iniciar sesión automáticamente con las mismas credenciales
-        const resLogin = await fetch("/Account/Login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ Email: email, Password: password })
-        });
-        const dataLogin = await resLogin.json();
-
-        if (dataLogin.exito) {
-            sessionStorage.setItem("tipoUsuario", "Registrado");
-            redireccionarSegunOrigen();
-            return;
-        }
-
-        // Si por algún motivo el auto-login falla, se le pide loguearse manualmente
-        mostrarAlerta("¡Registro exitoso! Ahora inicia sesión para continuar.", "success");
-        setTimeout(() => {
-            document.getElementById("login-tab").click();
-            document.getElementById("loginEmail").value = email;
-        }, 1200);
-        setCargando("btnRegistro", false, "REGISTRARME Y CONTINUAR");
-    } catch (err) {
-        console.error(err);
-        mostrarAlerta("No se pudo conectar con el servidor. Intenta nuevamente.");
-        setCargando("btnRegistro", false, "REGISTRARME Y CONTINUAR");
     }
-}
 
-function continuarComoInvitado() {
-    sessionStorage.setItem("tipoUsuario", "Invitado");
-    redireccionarSegunOrigen();
-}
+    async function abrirModalOnboarding() {
+        generosSeleccionadosOnboarding.clear();
+        document.getElementById("contadorGeneros").textContent = "0";
+        document.getElementById("alertOnboarding").classList.add("d-none");
+
+        try {
+            const res = await fetch("/Cuenta/CatalogoPreferencias");
+            const data = await res.json();
+
+            const contenedor = document.getElementById("chipsGenerosOnboarding");
+            contenedor.innerHTML = "";
+            (data.generos || []).forEach(g => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "btn btn-sm btn-outline-light rounded-pill px-3";
+                btn.textContent = g.nombreGenero || g.NombreGenero;
+                const idG = g.idGenero || g.IdGenero;
+                btn.onclick = () => {
+                    if (generosSeleccionadosOnboarding.has(idG)) {
+                        generosSeleccionadosOnboarding.delete(idG);
+                        btn.classList.remove("btn-danger");
+                        btn.classList.add("btn-outline-light");
+                    } else {
+                        generosSeleccionadosOnboarding.add(idG);
+                        btn.classList.remove("btn-outline-light");
+                        btn.classList.add("btn-danger");
+                    }
+                    document.getElementById("contadorGeneros").textContent = generosSeleccionadosOnboarding.size;
+                };
+                contenedor.appendChild(btn);
+            });
+
+            const selSede = document.getElementById("selSedeOnboarding");
+            selSede.innerHTML = '<option value="">Cualquier sede</option>';
+            (data.cines || []).forEach(c => {
+                const opt = document.createElement("option");
+                opt.value = c.idCine || c.IdCine;
+                opt.textContent = `${c.nombre || c.Nombre} (${c.ciudad || c.Ciudad})`;
+                selSede.appendChild(opt);
+            });
+
+            const modal = new bootstrap.Modal(document.getElementById("modalOnboardingPreferencias"));
+            modal.show();
+        } catch (err) {
+            console.error("Error cargando onboarding:", err);
+            redireccionarSegunOrigen();
+        }
+    }
+
+    async function guardarPreferenciasOnboarding() {
+        const alertBox = document.getElementById("alertOnboarding");
+        if (generosSeleccionadosOnboarding.size < 3) {
+            alertBox.className = "alert alert-warning";
+            alertBox.textContent = "Por favor elige al menos 3 géneros favoritos.";
+            alertBox.classList.remove("d-none");
+            return;
+        }
+
+        const formato = document.getElementById("selFormatoOnboarding").value;
+        const sedeVal = document.getElementById("selSedeOnboarding").value;
+
+        try {
+            const res = await fetch("/Cuenta/GuardarPreferencias", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    GenerosIds: Array.from(generosSeleccionadosOnboarding),
+                    FormatoPreferido: formato,
+                    SedeHabitual: sedeVal ? parseInt(sedeVal) : null
+                })
+            });
+            const data = await res.json();
+            if (!data.exito) {
+                alertBox.className = "alert alert-danger";
+                alertBox.textContent = data.mensaje || "No se pudieron guardar tus preferencias.";
+                alertBox.classList.remove("d-none");
+                return;
+            }
+            redireccionarSegunOrigen();
+        } catch (err) {
+            console.error(err);
+            redireccionarSegunOrigen();
+        }
+    }
+
+    function completarMasTarde() {
+        redireccionarSegunOrigen();
+    }
+
+    function continuarComoInvitado() {
+        sessionStorage.setItem("tipoUsuario", "Invitado");
+        redireccionarSegunOrigen();
+    }
 
     function redireccionarSegunOrigen() {
-    const asientosIds = JSON.parse(sessionStorage.getItem("asientosIds") || "[]");
-    const returnUrl = sessionStorage.getItem("returnUrl");
+        const asientosIds = JSON.parse(sessionStorage.getItem("asientosIds") || "[]");
+        const returnUrl = sessionStorage.getItem("returnUrl");
 
-    // 1. Si venía del flujo de compra (con asientos seleccionados) -> va a Pago
-    if (asientosIds.length > 0) {
-        window.location.href = "/Venta/Pago";
+        if (asientosIds.length > 0) {
+            window.location.href = "/Venta/Pago";
+        } else if (returnUrl) {
+            sessionStorage.removeItem("returnUrl");
+            window.location.href = returnUrl;
+        } else {
+            window.location.href = "/Cartelera/Index";
+        }
     }
-    // 2. Si venía del botón "Iniciar Sesión" del navbar -> regresa a esa página
-    else if (returnUrl) {
-        sessionStorage.removeItem("returnUrl");
-        window.location.href = returnUrl;
-    }
-    // 3. Por defecto -> Cartelera
-    else {
-        window.location.href = "/Cartelera/Index";
-    }
-}
 </script>

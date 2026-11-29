@@ -1,15 +1,17 @@
 ﻿@model CineramaWebApp.Models.ViewModels.MiCuentaViewModel
 @{
     ViewData["Title"] = "Mi Cuenta - Cinerama";
+    var primeraPref = Model.Preferencias.FirstOrDefault();
 }
 
 <div class="container my-5">
 
+    <!-- CABECERA DE PERFIL Y PUNTOS -->
     <div class="card bg-dark text-white border-danger shadow-lg mb-4">
         <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
-                <h3 class="fw-bold mb-1">👤 @Model.Usuario</h3>
-                <p class="text-white-50 mb-0">Bienvenido a tu cuenta Cinerama</p>
+                <h3 class="fw-bold mb-1"><i class="bi bi-person-circle text-danger me-2"></i>@Model.Usuario</h3>
+                <p class="text-white-50 mb-0">Bienvenido a tu cuenta Cinerama · 100 pts = 1 Entrada Gratis | 10 pts = S/ 1.00</p>
             </div>
             <div class="text-center">
                 <div class="display-6 fw-bold text-danger">@Model.PuntosAcumulados</div>
@@ -18,7 +20,80 @@
         </div>
     </div>
 
-    <h4 class="fw-bold text-white mb-3">🎟️ Historial de Compras</h4>
+    <!-- PERFIL CINÉFILO (HU08) -->
+    <div class="card bg-dark text-white border-secondary shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <h4 class="fw-bold mb-0"><i class="bi bi-film text-danger me-2"></i>Mi Perfil Cinéfilo</h4>
+                <button type="button" class="btn btn-sm btn-outline-warning fw-semibold" onclick="abrirModalPreferenciasMiCuenta()">
+                    <i class="bi bi-pencil-square me-1"></i>@(Model.Preferencias.Any() ? "Editar Preferencias" : "Configurar Preferencias")
+                </button>
+            </div>
+
+            @if (!Model.Preferencias.Any())
+            {
+                <p class="text-white-50 mb-0">
+                    Aún no has configurado tus géneros favoritos. Configúralos para recibir recomendaciones personalizadas.
+                </p>
+            }
+            else
+            {
+                <div class="mb-2">
+                    <span class="small text-white-50 d-block mb-1">Géneros Favoritos:</span>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var pref in Model.Preferencias)
+                        {
+                            <span class="badge bg-danger rounded-pill px-3 py-2">@pref.NombreGenero</span>
+                        }
+                    </div>
+                </div>
+                <div class="row mt-3 small text-white-50">
+                    <div class="col-md-6">
+                        <i class="bi bi-camera-reels text-warning me-1"></i><strong>Formato preferido:</strong> <span class="text-white">@(primeraPref?.FormatoPreferido ?? "2D - Subtitulada")</span>
+                    </div>
+                    <div class="col-md-6">
+                        <i class="bi bi-geo-alt-fill text-danger me-1"></i><strong>Sede habitual:</strong> <span class="text-white">@(primeraPref?.NombreSedeHabitual ?? "Cualquier sede")</span>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- HISTORIAL DE MOVIMIENTOS DE PUNTOS (HU10) -->
+    @if (Model.MovimientosPuntos.Any())
+    {
+        <h4 class="fw-bold text-white mb-3"><i class="bi bi-star-fill text-warning me-2"></i>Movimientos de Puntos</h4>
+        <div class="table-responsive mb-4">
+            <table class="table table-dark table-striped table-bordered border-secondary align-middle small">
+                <thead>
+                    <tr class="text-warning">
+                        <th>Fecha</th>
+                        <th>Tipo</th>
+                        <th>Detalle</th>
+                        <th class="text-end">Puntos</th>
+                        <th class="text-end">Saldo</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var mov in Model.MovimientosPuntos)
+                    {
+                        var clasePts = mov.Puntos >= 0 ? "text-success fw-bold" : "text-danger fw-bold";
+                        var prefijo = mov.Puntos >= 0 ? "+" : "";
+                        <tr>
+                            <td>@mov.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td><span class="badge bg-secondary">@mov.TipoMovimiento</span></td>
+                            <td>@mov.Descripcion</td>
+                            <td class="text-end @clasePts">@prefijo@mov.Puntos pts</td>
+                            <td class="text-end">@mov.SaldoResultante pts</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    <!-- HISTORIAL DE COMPRAS (HU09) -->
+    <h4 class="fw-bold text-white mb-3"><i class="bi bi-ticket-perforated-fill text-danger me-2"></i>Historial de Compras</h4>
 
     @if (!Model.Compras.Any())
     {
@@ -38,9 +113,9 @@
                                 <h5 class="fw-bold text-danger mb-0">@compra.Pelicula</h5>
                                 <span class="badge bg-secondary">#@compra.IdVenta</span>
                             </div>
-                            <p class="mb-1 small text-white-50">🎬 @compra.Cine</p>
-                            <p class="mb-1 small text-white-50">🗓️ Función: @compra.Funcion.ToString("dd/MM/yyyy HH:mm")</p>
-                            <p class="mb-2 small text-white-50">🛒 Comprado el @compra.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
+                            <p class="mb-1 small text-white-50"><i class="bi bi-geo-alt-fill text-danger me-1"></i>@compra.Cine</p>
+                            <p class="mb-1 small text-white-50"><i class="bi bi-calendar-event me-1"></i>Función: @compra.Funcion.ToString("dd/MM/yyyy HH:mm")</p>
+                            <p class="mb-2 small text-white-50"><i class="bi bi-bag-check me-1"></i>Comprado el @compra.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
 
                             <div class="d-flex justify-content-between align-items-center mt-3">
                                 <span class="fs-5 fw-bold text-white">S/ @compra.Monto.ToString("0.00")</span>
@@ -54,7 +129,152 @@
     }
 
     <div class="text-center mt-4">
-        <a href="/Cartelera/Index" class="btn btn-outline-light">← Volver a la Cartelera</a>
+        <a href="/Cartelera/Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Volver a la Cartelera</a>
     </div>
 
 </div>
+
+<!-- MODAL EDITAR PREFERENCIAS EN MI CUENTA (HU08) -->
+<div class="modal fade" id="modalPreferenciasMiCuenta" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-dark text-white border-warning">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title fw-bold text-warning"><i class="bi bi-film me-2"></i>Configurar Perfil Cinéfilo</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div id="alertPrefMiCuenta" class="alert d-none"></div>
+                <div class="mb-4">
+                    <label class="form-label fw-semibold">Elige al menos 3 géneros favoritos (<span id="contGenMiCuenta">0</span> seleccionados)</label>
+                    <div id="chipsGenerosMiCuenta" class="d-flex flex-wrap gap-2"></div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label for="selFormatoMiCuenta" class="form-label fw-semibold">Formato Preferido</label>
+                        <select id="selFormatoMiCuenta" class="form-select bg-secondary text-white border-0">
+                            <option value="2D - Subtitulada">2D - Subtitulada</option>
+                            <option value="2D - Doblada">2D - Doblada</option>
+                            <option value="3D - Subtitulada">3D - Subtitulada</option>
+                            <option value="3D - Doblada">3D - Doblada</option>
+                            <option value="XD - Subtitulada">XD - Subtitulada</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6 mb-3">
+                        <label for="selSedeMiCuenta" class="form-label fw-semibold">Sede Habitual</label>
+                        <select id="selSedeMiCuenta" class="form-select bg-secondary text-white border-0">
+                            <option value="">Cualquier sede</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-secondary">
+                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="btnGuardarPrefMiCuenta" class="btn btn-danger fw-bold" onclick="guardarPreferenciasMiCuenta()">Guardar Cambios</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let generosMiCuenta = new Set();
+
+    async function abrirModalPreferenciasMiCuenta() {
+        generosMiCuenta.clear();
+        document.getElementById("alertPrefMiCuenta").classList.add("d-none");
+
+        const res = await fetch("/Cuenta/CatalogoPreferencias");
+        const data = await res.json();
+
+        const actuales = data.preferenciasActuales || [];
+        actuales.forEach(p => generosMiCuenta.add(p.idGenero || p.IdGenero));
+        document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
+
+        const cont = document.getElementById("chipsGenerosMiCuenta");
+        cont.innerHTML = "";
+        (data.generos || []).forEach(g => {
+            const idG = g.idGenero || g.IdGenero;
+            const activo = generosMiCuenta.has(idG);
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `btn btn-sm rounded-pill px-3 ${activo ? 'btn-danger' : 'btn-outline-light'}`;
+            btn.textContent = g.nombreGenero || g.NombreGenero;
+            btn.onclick = () => {
+                if (generosMiCuenta.has(idG)) {
+                    generosMiCuenta.delete(idG);
+                    btn.classList.remove("btn-danger");
+                    btn.classList.add("btn-outline-light");
+                } else {
+                    generosMiCuenta.add(idG);
+                    btn.classList.remove("btn-outline-light");
+                    btn.classList.add("btn-danger");
+                }
+                document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
+            };
+            cont.appendChild(btn);
+        });
+
+        const selSede = document.getElementById("selSedeMiCuenta");
+        selSede.innerHTML = '<option value="">Cualquier sede</option>';
+        (data.cines || []).forEach(c => {
+            const opt = document.createElement("option");
+            opt.value = c.idCine || c.IdCine;
+            opt.textContent = `${c.nombre || c.Nombre} (${c.ciudad || c.Ciudad})`;
+            selSede.appendChild(opt);
+        });
+
+        if (actuales.length > 0) {
+            const fmt = actuales[0].formatoPreferido || actuales[0].FormatoPreferido;
+            const sede = actuales[0].sedeHabitual || actuales[0].SedeHabitual;
+            if (fmt) document.getElementById("selFormatoMiCuenta").value = fmt;
+            if (sede) selSede.value = sede;
+        }
+
+        new bootstrap.Modal(document.getElementById("modalPreferenciasMiCuenta")).show();
+    }
+
+    async function guardarPreferenciasMiCuenta() {
+        const alertBox = document.getElementById("alertPrefMiCuenta");
+        if (generosMiCuenta.size < 3) {
+            alertBox.className = "alert alert-warning";
+            alertBox.textContent = "Selecciona al menos 3 géneros favoritos.";
+            alertBox.classList.remove("d-none");
+            return;
+        }
+
+        const formato = document.getElementById("selFormatoMiCuenta").value;
+        const sedeVal = document.getElementById("selSedeMiCuenta").value;
+
+        const btnGuardar = document.getElementById("btnGuardarPrefMiCuenta");
+        btnGuardar.disabled = true;
+        btnGuardar.textContent = "Guardando...";
+
+        try {
+            const res = await fetch("/Cuenta/GuardarPreferencias", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    GenerosIds: Array.from(generosMiCuenta),
+                    FormatoPreferido: formato,
+                    SedeHabitual: sedeVal ? parseInt(sedeVal) : null
+                })
+            });
+            const data = await res.json();
+            if (!data.exito) {
+                alertBox.className = "alert alert-danger";
+                alertBox.textContent = data.mensaje || "Error al guardar.";
+                alertBox.classList.remove("d-none");
+                btnGuardar.disabled = false;
+                btnGuardar.textContent = "Guardar Cambios";
+                return;
+            }
+
+            window.location.reload();
+        } catch (err) {
+            alertBox.className = "alert alert-danger";
+            alertBox.textContent = "No se pudo conectar con el servidor.";
+            alertBox.classList.remove("d-none");
+            btnGuardar.disabled = false;
+            btnGuardar.textContent = "Guardar Cambios";
+        }
+    }
+</script>

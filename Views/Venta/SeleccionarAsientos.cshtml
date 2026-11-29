@@ -1,6 +1,7 @@
 ﻿@{
     ViewData["Title"] = "Selección de Asientos - Cinerama";
     int idFuncion = ViewBag.IdFuncion ?? 1;
+    decimal precioUnitario = ViewBag.PrecioUnitario ?? 15.00m;
 }
 
 <div class="container my-4">
@@ -17,13 +18,14 @@
                 <h3 class="text-center text-danger fw-bold mb-4">SELECCIÓN DE ASIENTOS</h3>
 
                 <div class="w-75 mx-auto bg-danger text-white text-center py-1 mb-5 rounded shadow-sm fw-bold small">
-                    🎭 PANTALLA
+                    <i class="bi bi-display me-2"></i>PANTALLA
                 </div>
 
-                <div class="d-flex justify-content-center gap-3 mb-4 small">
-                    <span class="badge bg-secondary px-3 py-2">Disponible</span>
-                    <span class="badge bg-success px-3 py-2">Tu Selección</span>
-                    <span class="badge bg-dark border border-secondary text-white-50 px-3 py-2">Ocupado</span>
+                <!-- UI/UX REFACTOR: Leyenda coherente con el estilo real de las butacas e iconos para daltonismo -->
+                <div class="d-flex justify-content-center flex-wrap gap-3 mb-4 small">
+                    <span class="badge bg-transparent border border-light text-white px-3 py-2"><i class="bi bi-square me-1" aria-hidden="true"></i>Disponible</span>
+                    <span class="badge bg-success text-white px-3 py-2"><i class="bi bi-check-lg me-1" aria-hidden="true"></i>Tu Selección</span>
+                    <span class="badge bg-dark border border-secondary text-white-50 px-3 py-2"><i class="bi bi-x-lg me-1" aria-hidden="true"></i>Ocupado</span>
                 </div>
 
                 <div id="gridAsientosWrapper" style="overflow-x: auto; max-width: 100%; padding-bottom: 12px;">
@@ -37,12 +39,13 @@
         </div>
 
         <div class="col-lg-4">
-            <div class="card bg-dark text-white border-secondary shadow-lg p-4 sticky-top rounded-3" style="top: 20px;">
+            <!-- UI/UX REFACTOR: Offset sticky-top seguro debajo del navbar -->
+            <div class="card bg-dark text-white border-secondary shadow-lg p-4 sticky-top rounded-3 resumen-sticky">
                 <h4 class="fw-bold border-bottom border-secondary pb-2 mb-3 text-danger">Resumen de Compra</h4>
 
                 <div class="my-3">
                     <p class="mb-1 text-white-50">Función N°: <strong id="lblFuncion" class="text-white">@idFuncion</strong></p>
-                    <p class="mb-1 text-white-50">Precio Entrada: <strong class="text-white">S/ 15.00</strong></p>
+                    <p class="mb-1 text-white-50">Precio Entrada: <strong class="text-white">S/ @precioUnitario.ToString("F2")</strong></p>
                 </div>
 
                 <hr class="border-secondary" />
@@ -60,7 +63,7 @@
                 </div>
 
                 <button id="btnContinuar" class="btn btn-danger btn-lg w-100 fw-bold shadow-sm" disabled>
-                    Continuar ➔
+                    Continuar <i class="bi bi-arrow-right ms-1"></i>
                 </button>
             </div>
         </div>
@@ -70,7 +73,7 @@
 @section Scripts {
     <script>
         const ID_FUNCION = @idFuncion;
-        const PRECIO_UNITARIO = 15.00;
+        const PRECIO_UNITARIO = @precioUnitario.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
         let asientosSeleccionados = [];
         const USUARIO_AUTENTICADO = @(User.Identity != null && User.Identity.IsAuthenticated ? "true" : "false");
 
@@ -120,16 +123,17 @@
                 filas[letraFila].forEach(asiento => {
                     const btn = document.createElement("button");
                     btn.type = "button";
-                    btn.style.width = "38px";
-                    btn.style.height = "38px";
-                    btn.style.flexShrink = "0";
-                    btn.textContent = asiento.numero;
 
                     if (asiento.ocupado === true) {
-                        btn.className = "btn btn-dark border-secondary text-white-50 disabled p-0 opacity-50";
+                        btn.className = "btn btn-dark border-secondary text-white-50 disabled btn-asiento";
+                        btn.innerHTML = `<i class="bi bi-x-lg" aria-hidden="true"></i>`;
+                        btn.setAttribute("aria-label", `Fila ${letraFila}, asiento ${asiento.numero}, ocupado`);
                         btn.disabled = true;
                     } else {
-                        btn.className = "btn btn-outline-light p-0 fw-bold";
+                        btn.className = "btn btn-outline-light btn-asiento";
+                        btn.textContent = asiento.numero;
+                        btn.setAttribute("aria-label", `Fila ${letraFila}, asiento ${asiento.numero}, disponible`);
+                        btn.setAttribute("aria-pressed", "false");
                         btn.addEventListener("click", () => toggleAsiento(btn, asiento));
                     }
 
@@ -146,10 +150,20 @@
 
             if (index > -1) {
                 asientosSeleccionados.splice(index, 1);
-                btn.className = "btn btn-outline-light p-0 fw-bold";
+                btn.className = "btn btn-outline-light btn-asiento";
+                btn.textContent = asiento.numero;
+                btn.setAttribute("aria-pressed", "false");
+                btn.setAttribute("aria-label", `Fila ${asiento.fila}, asiento ${asiento.numero}, disponible`);
             } else {
+                if (asientosSeleccionados.length >= 6) {
+                    alert("Puedes seleccionar un máximo de 6 butacas por compra.");
+                    return;
+                }
                 asientosSeleccionados.push({ idAsiento: asiento.idAsiento, etiqueta: etiqueta });
-                btn.className = "btn btn-success p-0 fw-bold shadow";
+                btn.className = "btn btn-success btn-asiento shadow";
+                btn.innerHTML = `<i class="bi bi-check-lg" aria-hidden="true"></i><span class="small">${asiento.numero}</span>`;
+                btn.setAttribute("aria-pressed", "true");
+                btn.setAttribute("aria-label", `Fila ${asiento.fila}, asiento ${asiento.numero}, seleccionado`);
             }
 
             actualizarResumen();

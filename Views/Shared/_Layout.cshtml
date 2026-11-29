@@ -1,9 +1,14 @@
 ﻿<!DOCTYPE html>
-<html lang="es">
+<!-- UI/UX REFACTOR: data-bs-theme="dark" nativo de Bootstrap 5.3 -->
+<html lang="es" data-bs-theme="dark">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - Cinerama</title>
+    @{
+        var pageTitle = ViewData["Title"]?.ToString() ?? "Cinerama";
+        var fullTitle = pageTitle.Contains("Cinerama", StringComparison.OrdinalIgnoreCase) ? pageTitle : $"{pageTitle} - Cinerama";
+    }
+    <title>@fullTitle</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" />
     <link rel="stylesheet" href="~/css/cartelera.css" asp-append-version="true" />
@@ -11,20 +16,21 @@
 </head>
 <body>
 
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
-        <div class="container-fluid px-4">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm border-bottom">
+        <div class="container-fluid px-3 px-lg-4">
             <a class="navbar-brand fw-bold text-danger" asp-controller="Cartelera" asp-action="Index">
                 🎬 CINERAMA
             </a>
 
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContenido">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContenido" aria-controls="navbarContenido" aria-expanded="false" aria-label="Abrir menú de navegación">
                 <span class="navbar-toggler-icon"></span>
             </button>
 
             <div class="collapse navbar-collapse" id="navbarContenido">
-                <form method="get" asp-controller="Cartelera" asp-action="Index" id="formFiltros" class="d-flex mx-auto my-2 my-lg-0 gap-2 align-items-center">
+                <!-- UI/UX REFACTOR: Filtros apilados en móvil y en línea en escritorio -->
+                <form method="get" asp-controller="Cartelera" asp-action="Index" id="formFiltros" class="d-flex flex-column flex-lg-row mx-auto my-3 my-lg-0 gap-2 align-items-stretch align-items-lg-center">
 
-                    <select name="ciudad" id="selectCiudad" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="cargarCinesPorCiudad()">
+                    <select name="ciudad" id="selectCiudad" aria-label="Filtrar por ciudad" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="cargarCinesPorCiudad()">
                         <option value="">Todas las Ciudades</option>
                         @if (ViewBag.Ciudades != null)
                         {
@@ -36,7 +42,7 @@
                         }
                     </select>
 
-                    <select name="idCine" id="selectCine" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="document.getElementById('formFiltros').submit()">
+                    <select name="idCine" id="selectCine" aria-label="Filtrar por cine" class="form-select form-select-sm bg-dark text-white border-secondary" onchange="document.getElementById('formFiltros').submit()">
                         <option value="">Todos los Cines</option>
                         @if (ViewBag.Cines != null)
                         {
@@ -80,23 +86,24 @@
                 <div class="d-flex align-items-center" id="seccionUsuarioNavbar">
                     @if (User.Identity != null && User.Identity.IsAuthenticated)
                     {
+                        var primerNombre = User.Identity.Name?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Usuario";
                         <a asp-controller="Cuenta" asp-action="MiCuenta" class="btn btn-outline-light btn-sm me-2">
-                            👤 Mi Cuenta (@User.Identity.Name)
+                            <i class="bi bi-person-circle me-1"></i>Hola @primerNombre
                         </a>
                         <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline" id="formLogoutReal">
-                           <button type="submit" class="btn btn-sm btn-danger">Salir</button>
+                           <button type="submit" class="btn btn-sm btn-danger"><i class="bi bi-box-arrow-right me-1"></i>Salir</button>
                         </form> 
                     }
                     else
                     {
                         <a href="/Venta/Identificacion" id="btnNavLogin" class="btn btn-danger btn-sm px-3 fw-bold" onclick="guardarPaginaYRedirigir(event)">
-                            Iniciar Sesión
+                            <i class="bi bi-person-fill me-1"></i>Iniciar Sesión
                         </a>
 
                         <div id="bloqueInvitado" class="d-none align-items-center gap-2">
-                            <span class="text-white fw-bold me-2">🎟️ Invitado</span>
+                            <span class="text-white fw-bold me-2"><i class="bi bi-ticket-perforated me-1 text-danger"></i>Invitado</span>
                             <a href="/Venta/Identificacion" id="btnLoginDesdeInvitado" class="btn btn-danger btn-sm px-3 fw-bold" onclick="guardarPaginaYRedirigir(event)">
-                                Iniciar Sesión
+                                <i class="bi bi-person-fill me-1"></i>Iniciar Sesión
                             </a>
                         </div>
                     }
@@ -120,10 +127,10 @@
             </div>
 
             <div class="d-flex justify-content-center gap-3 fs-4 mb-3">
-                <a href="#" class="text-white"><i class="bi bi-facebook"></i></a>
-                <a href="#" class="text-white"><i class="bi bi-instagram"></i></a>
-                <a href="#" class="text-white"><i class="bi bi-tiktok"></i></a>
-                <a href="#" class="text-white"><i class="bi bi-youtube"></i></a>
+                <a href="#" class="text-white" aria-label="Facebook de Cinerama"><i class="bi bi-facebook" aria-hidden="true"></i></a>
+                <a href="#" class="text-white" aria-label="Instagram de Cinerama"><i class="bi bi-instagram" aria-hidden="true"></i></a>
+                <a href="#" class="text-white" aria-label="TikTok de Cinerama"><i class="bi bi-tiktok" aria-hidden="true"></i></a>
+                <a href="#" class="text-white" aria-label="YouTube de Cinerama"><i class="bi bi-youtube" aria-hidden="true"></i></a>
             </div>
 
             <hr class="border-secondary mx-auto w-50" />
@@ -195,4 +202,4 @@
     </script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
-</html>  | 
+</html>

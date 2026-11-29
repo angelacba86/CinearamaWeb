@@ -22,7 +22,7 @@
 </div>
 
 <div class="mb-4">
-    <label class="form-label text-white fw-bold mb-2"> Selecciona la Fecha de la Función:</label>
+    <label for="comboFecha" class="form-label text-white fw-bold mb-2"> Selecciona la Fecha de la Función:</label>
     <select id="comboFecha" class="form-select bg-dark text-white border-secondary p-2 fw-semibold" onchange="cambiarFecha(this.value)">
         @if (Model.FechasDisponibles != null)
         {
@@ -52,7 +52,7 @@
     {
         <div class="mb-4">
             <h6 class="fw-bold text-white border-bottom border-secondary pb-2 mb-3">
-                🎬 Sala @grupoSala.Key
+                <i class="bi bi-display text-danger me-2"></i>Sala @grupoSala.Key
             </h6>
 
             <div class="d-flex flex-wrap gap-2">
