@@ -2,156 +2,239 @@
 @{
     ViewData["Title"] = "Mi Cuenta - Cinerama";
     var primeraPref = Model.Preferencias.FirstOrDefault();
+    int.TryParse(Model.PuntosAcumulados, out int puntosActuales);
+    int metaPuntos = 100;
+    int porcentajeProgreso = Math.Min(100, (int)Math.Round((puntosActuales * 100.0) / metaPuntos));
+    int puntosFaltantes = Math.Max(0, metaPuntos - puntosActuales);
+    decimal ahorroSoles = Math.Floor(puntosActuales / 10m);
 }
 
-<div class="container my-5">
+<div class="container my-4 my-md-5">
 
-    <!-- CABECERA DE PERFIL Y PUNTOS -->
-    <div class="card bg-dark text-white border-danger shadow-lg mb-4">
-        <div class="card-body p-4 d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <!-- UI/UX REFACTOR: Cabecera VIP Club Cinerama (60-30-10, ámbar para puntos, h1 semántico y barra de progreso) -->
+    <section class="pago-fidelizacion-card p-3 p-md-4 shadow-lg mb-4" aria-labelledby="tituloMiCuenta">
+        <div class="d-flex justify-content-between align-items-start align-items-md-center flex-wrap gap-3 mb-3">
             <div>
-                <h3 class="fw-bold mb-1"><i class="bi bi-person-circle text-danger me-2"></i>@Model.Usuario</h3>
-                <p class="text-white-50 mb-0">Bienvenido a tu cuenta Cinerama · 100 pts = 1 Entrada Gratis | 10 pts = S/ 1.00</p>
+                <span class="badge-club-vip mb-2">
+                    <i class="bi bi-award-fill" aria-hidden="true"></i>Club Cinerama · Socio
+                </span>
+                <h1 id="tituloMiCuenta" class="h3 fw-bold text-white mb-1">
+                    <i class="bi bi-person-circle text-white-50 me-2" aria-hidden="true"></i>@Model.Usuario
+                </h1>
+                <p class="small text-white-50 mb-0">100 pts = 1 Entrada 2D Gratis &nbsp;·&nbsp; 10 pts = S/ 1.00 de ahorro directo</p>
             </div>
-            <div class="text-center">
-                <div class="display-6 fw-bold text-danger">@Model.PuntosAcumulados</div>
-                <div class="small text-white-50">Puntos Acumulados</div>
+            <div class="text-md-end">
+                <span class="badge badge-puntos-amber fs-5 px-3 py-2 rounded-pill">
+                    <i class="bi bi-coin me-1" aria-hidden="true"></i><strong>@Model.PuntosAcumulados</strong> pts
+                </span>
+                <div class="small text-white-50 mt-1">
+                    @(ahorroSoles > 0 ? $"Equivale a S/ {ahorroSoles:0.00} de ahorro hoy" : "Acumula desde 10 pts para ahorrar S/ 1.00")
+                </div>
             </div>
         </div>
-    </div>
+
+        <div class="fidelizacion-progress-box">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-2 small">
+                <span class="text-white fw-semibold">
+                    @if (puntosActuales >= metaPuntos)
+                    {
+                        <text>¡Meta alcanzada! (@puntosActuales / @metaPuntos pts)</text>
+                    }
+                    else
+                    {
+                        <text>@puntosActuales / @metaPuntos pts · ¡Estás al @porcentajeProgreso% de tu Entrada 2D Gratis!</text>
+                    }
+                </span>
+                <span class="fw-bold" style="color: #ffe082;">@porcentajeProgreso%</span>
+            </div>
+            <div class="progress fidelizacion-progress" role="progressbar" aria-label="Progreso hacia tu próxima entrada 2D gratis" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@porcentajeProgreso">
+                <div class="progress-bar fidelizacion-progress-bar" style="width: @porcentajeProgreso%;"></div>
+            </div>
+            <div class="small text-white-50 mt-2">
+                @if (puntosActuales >= metaPuntos)
+                {
+                    <span class="text-success fw-semibold"><i class="bi bi-stars me-1" aria-hidden="true"></i>Ya puedes canjear 1 Entrada 2D Gratis en tu próxima compra.</span>
+                }
+                else
+                {
+                    <text>Te faltan @puntosFaltantes pts para tu próxima entrada 2D gratis. Cada compra en cartelera suma puntos.</text>
+                }
+            </div>
+        </div>
+    </section>
 
     <!-- PERFIL CINÉFILO (HU08) -->
-    <div class="card bg-dark text-white border-secondary shadow-sm mb-4">
-        <div class="card-body p-4">
+    <section class="card bg-dark text-white border-secondary shadow-sm mb-4 rounded-3" aria-labelledby="tituloPerfilCinefilo">
+        <div class="card-body p-3 p-md-4">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <h4 class="fw-bold mb-0"><i class="bi bi-film text-danger me-2"></i>Mi Perfil Cinéfilo</h4>
-                <button type="button" class="btn btn-sm btn-outline-warning fw-semibold" onclick="abrirModalPreferenciasMiCuenta()">
-                    <i class="bi bi-pencil-square me-1"></i>@(Model.Preferencias.Any() ? "Editar Preferencias" : "Configurar Preferencias")
+                <h2 id="tituloPerfilCinefilo" class="h4 fw-bold text-white mb-0">
+                    <i class="bi bi-film text-white-50 me-2" aria-hidden="true"></i>Mi Perfil Cinéfilo
+                </h2>
+                <!-- UI/UX REFACTOR: Acción secundaria neutra con área táctil >= 44px -->
+                <button type="button" id="btnAbrirPreferencias" class="btn btn-outline-light btn-touch-44 px-3 fw-semibold" onclick="abrirModalPreferenciasMiCuenta()">
+                    <i class="bi bi-pencil-square me-2" aria-hidden="true"></i>@(Model.Preferencias.Any() ? "Editar Preferencias" : "Configurar Preferencias")
                 </button>
             </div>
 
+            <div id="alertErrorModalPref" class="alert alert-danger d-none mb-3" role="alert" aria-live="polite"></div>
+
             @if (!Model.Preferencias.Any())
             {
-                <p class="text-white-50 mb-0">
-                    Aún no has configurado tus géneros favoritos. Configúralos para recibir recomendaciones personalizadas.
-                </p>
+                <div class="cuenta-empty-box p-3 text-center">
+                    <p class="text-white-50 mb-3">
+                        Aún no has configurado tus géneros favoritos. Personaliza tu perfil para recibir mejores recomendaciones.
+                    </p>
+                    <button type="button" class="btn btn-danger btn-touch-44 px-4 fw-bold" onclick="abrirModalPreferenciasMiCuenta()">
+                        <i class="bi bi-sliders me-2" aria-hidden="true"></i>Configurar mis gustos ahora
+                    </button>
+                </div>
             }
             else
             {
-                <div class="mb-2">
-                    <span class="small text-white-50 d-block mb-1">Géneros Favoritos:</span>
+                <div class="mb-3">
+                    <span class="small text-white-50 d-block mb-2">Géneros Favoritos:</span>
                     <div class="d-flex flex-wrap gap-2">
                         @foreach (var pref in Model.Preferencias)
                         {
-                            <span class="badge bg-danger rounded-pill px-3 py-2">@pref.NombreGenero</span>
+                            <span class="badge badge-genero-chip rounded-pill">@pref.NombreGenero</span>
                         }
                     </div>
                 </div>
-                <div class="row mt-3 small text-white-50">
+                <div class="row g-2 pt-2 border-top border-secondary small text-white-50">
                     <div class="col-md-6">
-                        <i class="bi bi-camera-reels text-warning me-1"></i><strong>Formato preferido:</strong> <span class="text-white">@(primeraPref?.FormatoPreferido ?? "2D - Subtitulada")</span>
+                        <i class="bi bi-camera-reels text-warning me-1" aria-hidden="true"></i><strong class="text-white-50">Formato preferido:</strong> <span class="text-white fw-semibold">@(primeraPref?.FormatoPreferido ?? "2D - Subtitulada")</span>
                     </div>
                     <div class="col-md-6">
-                        <i class="bi bi-geo-alt-fill text-danger me-1"></i><strong>Sede habitual:</strong> <span class="text-white">@(primeraPref?.NombreSedeHabitual ?? "Cualquier sede")</span>
+                        <i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i><strong class="text-white-50">Sede habitual:</strong> <span class="text-white fw-semibold">@(primeraPref?.NombreSedeHabitual ?? "Cualquier sede")</span>
                     </div>
                 </div>
             }
         </div>
-    </div>
+    </section>
 
     <!-- HISTORIAL DE MOVIMIENTOS DE PUNTOS (HU10) -->
-    @if (Model.MovimientosPuntos.Any())
-    {
-        <h4 class="fw-bold text-white mb-3"><i class="bi bi-star-fill text-warning me-2"></i>Movimientos de Puntos</h4>
-        <div class="table-responsive mb-4">
-            <table class="table table-dark table-striped table-bordered border-secondary align-middle small">
-                <thead>
-                    <tr class="text-warning">
-                        <th>Fecha</th>
-                        <th>Tipo</th>
-                        <th>Detalle</th>
-                        <th class="text-end">Puntos</th>
-                        <th class="text-end">Saldo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var mov in Model.MovimientosPuntos)
-                    {
-                        var clasePts = mov.Puntos >= 0 ? "text-success fw-bold" : "text-danger fw-bold";
-                        var prefijo = mov.Puntos >= 0 ? "+" : "";
+    <section class="mb-4" aria-labelledby="tituloMovimientos">
+        <h2 id="tituloMovimientos" class="h4 fw-bold text-white mb-3">
+            <i class="bi bi-clock-history text-warning me-2" aria-hidden="true"></i>Movimientos de Puntos
+        </h2>
+
+        @if (!Model.MovimientosPuntos.Any())
+        {
+            <div class="cuenta-empty-box p-4 text-center">
+                <p class="text-white-50 mb-0">
+                    Aún no registras movimientos de puntos. Tus acumulaciones y canjes aparecerán aquí automáticamente.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="table-responsive rounded-3 border border-secondary">
+                <table class="table table-dark table-striped table-hover align-middle small mb-0 cuenta-table">
+                    <thead>
                         <tr>
-                            <td>@mov.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
-                            <td><span class="badge bg-secondary">@mov.TipoMovimiento</span></td>
-                            <td>@mov.Descripcion</td>
-                            <td class="text-end @clasePts">@prefijo@mov.Puntos pts</td>
-                            <td class="text-end">@mov.SaldoResultante pts</td>
+                            <th scope="col" class="text-nowrap">Fecha</th>
+                            <th scope="col">Tipo</th>
+                            <th scope="col">Detalle</th>
+                            <th scope="col" class="text-end text-nowrap">Puntos</th>
+                            <th scope="col" class="text-end text-nowrap">Saldo</th>
                         </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
+                    </thead>
+                    <tbody>
+                        @foreach (var mov in Model.MovimientosPuntos)
+                        {
+                            var esPositivo = mov.Puntos >= 0;
+                            var clasePts = esPositivo ? "text-success fw-bold" : "text-danger fw-bold";
+                            var iconoPts = esPositivo ? "bi-arrow-up-short" : "bi-arrow-down-short";
+                            var prefijo = esPositivo ? "+" : "";
+                            <tr>
+                                <td class="text-nowrap text-white-50">@mov.FechaHora.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td><span class="badge bg-secondary">@mov.TipoMovimiento</span></td>
+                                <td>@mov.Descripcion</td>
+                                <td class="text-end text-nowrap @clasePts">
+                                    <i class="bi @iconoPts" aria-hidden="true"></i>@prefijo@mov.Puntos pts
+                                </td>
+                                <td class="text-end text-nowrap fw-semibold">@mov.SaldoResultante pts</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
 
     <!-- HISTORIAL DE COMPRAS (HU09) -->
-    <h4 class="fw-bold text-white mb-3"><i class="bi bi-ticket-perforated-fill text-danger me-2"></i>Historial de Compras</h4>
+    <section class="mb-4" aria-labelledby="tituloHistorialCompras">
+        <h2 id="tituloHistorialCompras" class="h4 fw-bold text-white mb-3">
+            <i class="bi bi-ticket-perforated-fill text-danger me-2" aria-hidden="true"></i>Historial de Compras
+        </h2>
 
-    @if (!Model.Compras.Any())
-    {
-        <div class="alert alert-dark border-secondary text-white-50">
-            Aún no tienes compras registradas.
-        </div>
-    }
-    else
-    {
-        <div class="row g-3">
-            @foreach (var compra in Model.Compras)
-            {
-                <div class="col-md-6">
-                    <div class="card bg-dark text-white border-secondary shadow-sm h-100">
-                        <div class="card-body p-3">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <h5 class="fw-bold text-danger mb-0">@compra.Pelicula</h5>
-                                <span class="badge bg-secondary">#@compra.IdVenta</span>
-                            </div>
-                            <p class="mb-1 small text-white-50"><i class="bi bi-geo-alt-fill text-danger me-1"></i>@compra.Cine</p>
-                            <p class="mb-1 small text-white-50"><i class="bi bi-calendar-event me-1"></i>Función: @compra.Funcion.ToString("dd/MM/yyyy HH:mm")</p>
-                            <p class="mb-2 small text-white-50"><i class="bi bi-bag-check me-1"></i>Comprado el @compra.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
+        @if (!Model.Compras.Any())
+        {
+            <div class="cuenta-empty-box p-4 text-center">
+                <p class="text-white-50 mb-3">Aún no tienes compras registradas en tu cuenta.</p>
+                <a href="/Cartelera/Index" class="btn btn-danger btn-touch-44 px-4 fw-bold">
+                    <i class="bi bi-film me-2" aria-hidden="true"></i>Explorar Cartelera
+                </a>
+            </div>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var compra in Model.Compras)
+                {
+                    <div class="col-md-6">
+                        <article class="card bg-dark text-white border-secondary shadow-sm h-100 rounded-3">
+                            <div class="card-body p-3 p-md-4 d-flex flex-column">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                    <h3 class="h5 fw-bold text-white mb-0">@compra.Pelicula</h3>
+                                    <span class="badge bg-secondary text-nowrap">#@compra.IdVenta</span>
+                                </div>
+                                <p class="mb-1 small text-white-50"><i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i>@compra.Cine</p>
+                                <p class="mb-1 small text-white-50"><i class="bi bi-calendar-event me-1" aria-hidden="true"></i>Función: @compra.Funcion.ToString("dd/MM/yyyy HH:mm")</p>
+                                <p class="mb-3 small text-white-50"><i class="bi bi-bag-check me-1" aria-hidden="true"></i>Comprado el @compra.Fecha.ToString("dd/MM/yyyy HH:mm")</p>
 
-                            <div class="d-flex justify-content-between align-items-center mt-3">
-                                <span class="fs-5 fw-bold text-white">S/ @compra.Monto.ToString("0.00")</span>
-                                <span class="small text-white-50">@(compra.CodigoQR ?? "Sin código")</span>
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-auto pt-2 border-top border-secondary">
+                                    <span class="fs-5 fw-bold text-white">S/ @compra.Monto.ToString("0.00")</span>
+                                    <span class="small text-white-50 text-break">@(compra.CodigoQR ?? "Sin código")</span>
+                                </div>
                             </div>
-                        </div>
+                        </article>
                     </div>
-                </div>
-            }
-        </div>
-    }
+                }
+            </div>
+        }
+    </section>
 
     <div class="text-center mt-4">
-        <a href="/Cartelera/Index" class="btn btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Volver a la Cartelera</a>
+        <a href="/Cartelera/Index" class="btn btn-outline-light btn-touch-44 px-4">
+            <i class="bi bi-arrow-left me-2" aria-hidden="true"></i>Volver a la Cartelera
+        </a>
     </div>
 
 </div>
 
 <!-- MODAL EDITAR PREFERENCIAS EN MI CUENTA (HU08) -->
-<div class="modal fade" id="modalPreferenciasMiCuenta" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalPreferenciasMiCuenta" tabindex="-1" aria-labelledby="tituloModalPreferencias" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
-        <div class="modal-content bg-dark text-white border-warning">
+        <div class="modal-content bg-dark text-white border-secondary rounded-3">
             <div class="modal-header border-secondary">
-                <h5 class="modal-title fw-bold text-warning"><i class="bi bi-film me-2"></i>Configurar Perfil Cinéfilo</h5>
+                <h2 id="tituloModalPreferencias" class="modal-title h5 fw-bold text-white">
+                    <i class="bi bi-sliders text-warning me-2" aria-hidden="true"></i>Configurar Perfil Cinéfilo
+                </h2>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body p-4">
-                <div id="alertPrefMiCuenta" class="alert d-none"></div>
+            <div class="modal-body p-3 p-md-4">
+                <div id="alertPrefMiCuenta" class="alert d-none" role="alert" aria-live="polite"></div>
                 <div class="mb-4">
-                    <label class="form-label fw-semibold">Elige al menos 3 géneros favoritos (<span id="contGenMiCuenta">0</span> seleccionados)</label>
-                    <div id="chipsGenerosMiCuenta" class="d-flex flex-wrap gap-2"></div>
+                    <p class="form-label fw-semibold text-white mb-2">
+                        Elige al menos 3 géneros favoritos (<strong id="contGenMiCuenta">0</strong> seleccionados)
+                    </p>
+                    <div id="chipsGenerosMiCuenta" class="d-flex flex-wrap gap-2" role="group" aria-label="Selección de géneros favoritos"></div>
                 </div>
                 <div class="row">
                     <div class="col-md-6 mb-3">
                         <label for="selFormatoMiCuenta" class="form-label fw-semibold">Formato Preferido</label>
-                        <select id="selFormatoMiCuenta" class="form-select bg-secondary text-white border-0">
+                        <select id="selFormatoMiCuenta" class="form-select bg-secondary text-white pago-input-touch">
                             <option value="2D - Subtitulada">2D - Subtitulada</option>
                             <option value="2D - Doblada">2D - Doblada</option>
                             <option value="3D - Subtitulada">3D - Subtitulada</option>
@@ -161,15 +244,15 @@
                     </div>
                     <div class="col-md-6 mb-3">
                         <label for="selSedeMiCuenta" class="form-label fw-semibold">Sede Habitual</label>
-                        <select id="selSedeMiCuenta" class="form-select bg-secondary text-white border-0">
+                        <select id="selSedeMiCuenta" class="form-select bg-secondary text-white pago-input-touch">
                             <option value="">Cualquier sede</option>
                         </select>
                     </div>
                 </div>
             </div>
             <div class="modal-footer border-secondary">
-                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" id="btnGuardarPrefMiCuenta" class="btn btn-danger fw-bold" onclick="guardarPreferenciasMiCuenta()">Guardar Cambios</button>
+                <button type="button" class="btn btn-outline-light btn-touch-44 px-3" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" id="btnGuardarPrefMiCuenta" class="btn btn-danger btn-touch-44 px-4 fw-bold" onclick="guardarPreferenciasMiCuenta()">Guardar Cambios</button>
             </div>
         </div>
     </div>
@@ -179,57 +262,82 @@
     let generosMiCuenta = new Set();
 
     async function abrirModalPreferenciasMiCuenta() {
+        const alertErrorPagina = document.getElementById("alertErrorModalPref");
+        const btnAbrir = document.getElementById("btnAbrirPreferencias");
+        const textoOriginal = btnAbrir ? btnAbrir.innerHTML : "";
+
+        alertErrorPagina?.classList.add("d-none");
         generosMiCuenta.clear();
         document.getElementById("alertPrefMiCuenta").classList.add("d-none");
 
-        const res = await fetch("/Cuenta/CatalogoPreferencias");
-        const data = await res.json();
-
-        const actuales = data.preferenciasActuales || [];
-        actuales.forEach(p => generosMiCuenta.add(p.idGenero || p.IdGenero));
-        document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
-
-        const cont = document.getElementById("chipsGenerosMiCuenta");
-        cont.innerHTML = "";
-        (data.generos || []).forEach(g => {
-            const idG = g.idGenero || g.IdGenero;
-            const activo = generosMiCuenta.has(idG);
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = `btn btn-sm rounded-pill px-3 ${activo ? 'btn-danger' : 'btn-outline-light'}`;
-            btn.textContent = g.nombreGenero || g.NombreGenero;
-            btn.onclick = () => {
-                if (generosMiCuenta.has(idG)) {
-                    generosMiCuenta.delete(idG);
-                    btn.classList.remove("btn-danger");
-                    btn.classList.add("btn-outline-light");
-                } else {
-                    generosMiCuenta.add(idG);
-                    btn.classList.remove("btn-outline-light");
-                    btn.classList.add("btn-danger");
-                }
-                document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
-            };
-            cont.appendChild(btn);
-        });
-
-        const selSede = document.getElementById("selSedeMiCuenta");
-        selSede.innerHTML = '<option value="">Cualquier sede</option>';
-        (data.cines || []).forEach(c => {
-            const opt = document.createElement("option");
-            opt.value = c.idCine || c.IdCine;
-            opt.textContent = `${c.nombre || c.Nombre} (${c.ciudad || c.Ciudad})`;
-            selSede.appendChild(opt);
-        });
-
-        if (actuales.length > 0) {
-            const fmt = actuales[0].formatoPreferido || actuales[0].FormatoPreferido;
-            const sede = actuales[0].sedeHabitual || actuales[0].SedeHabitual;
-            if (fmt) document.getElementById("selFormatoMiCuenta").value = fmt;
-            if (sede) selSede.value = sede;
+        if (btnAbrir) {
+            btnAbrir.disabled = true;
+            btnAbrir.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Cargando...`;
         }
 
-        new bootstrap.Modal(document.getElementById("modalPreferenciasMiCuenta")).show();
+        try {
+            const res = await fetch("/Cuenta/CatalogoPreferencias");
+            if (!res.ok) throw new Error("Respuesta inválida del servidor.");
+            const data = await res.json();
+
+            const actuales = data.preferenciasActuales || [];
+            actuales.forEach(p => generosMiCuenta.add(p.idGenero || p.IdGenero));
+            document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
+
+            const cont = document.getElementById("chipsGenerosMiCuenta");
+            cont.innerHTML = "";
+            (data.generos || []).forEach(g => {
+                const idG = g.idGenero || g.IdGenero;
+                const activo = generosMiCuenta.has(idG);
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = `btn-chip-genero ${activo ? 'activo' : ''}`;
+                btn.setAttribute("aria-pressed", activo ? "true" : "false");
+                btn.textContent = g.nombreGenero || g.NombreGenero;
+                btn.onclick = () => {
+                    if (generosMiCuenta.has(idG)) {
+                        generosMiCuenta.delete(idG);
+                        btn.classList.remove("activo");
+                        btn.setAttribute("aria-pressed", "false");
+                    } else {
+                        generosMiCuenta.add(idG);
+                        btn.classList.add("activo");
+                        btn.setAttribute("aria-pressed", "true");
+                    }
+                    document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
+                };
+                cont.appendChild(btn);
+            });
+
+            const selSede = document.getElementById("selSedeMiCuenta");
+            selSede.innerHTML = '<option value="">Cualquier sede</option>';
+            (data.cines || []).forEach(c => {
+                const opt = document.createElement("option");
+                opt.value = c.idCine || c.IdCine;
+                opt.textContent = `${c.nombre || c.Nombre} (${c.ciudad || c.Ciudad})`;
+                selSede.appendChild(opt);
+            });
+
+            if (actuales.length > 0) {
+                const fmt = actuales[0].formatoPreferido || actuales[0].FormatoPreferido;
+                const sede = actuales[0].sedeHabitual || actuales[0].SedeHabitual;
+                if (fmt) document.getElementById("selFormatoMiCuenta").value = fmt;
+                if (sede) selSede.value = sede;
+            }
+
+            bootstrap.Modal.getOrCreateInstance(document.getElementById("modalPreferenciasMiCuenta")).show();
+        } catch (err) {
+            console.error("Error cargando preferencias:", err);
+            if (alertErrorPagina) {
+                alertErrorPagina.textContent = "No pudimos cargar el catálogo de preferencias. Intenta nuevamente.";
+                alertErrorPagina.classList.remove("d-none");
+            }
+        } finally {
+            if (btnAbrir) {
+                btnAbrir.disabled = false;
+                btnAbrir.innerHTML = textoOriginal;
+            }
+        }
     }
 
     async function guardarPreferenciasMiCuenta() {
@@ -246,7 +354,8 @@
 
         const btnGuardar = document.getElementById("btnGuardarPrefMiCuenta");
         btnGuardar.disabled = true;
-        btnGuardar.textContent = "Guardando...";
+        btnGuardar.setAttribute("aria-busy", "true");
+        btnGuardar.innerHTML = `<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Guardando...`;
 
         try {
             const res = await fetch("/Cuenta/GuardarPreferencias", {
@@ -264,6 +373,7 @@
                 alertBox.textContent = data.mensaje || "Error al guardar.";
                 alertBox.classList.remove("d-none");
                 btnGuardar.disabled = false;
+                btnGuardar.setAttribute("aria-busy", "false");
                 btnGuardar.textContent = "Guardar Cambios";
                 return;
             }
@@ -274,6 +384,7 @@
             alertBox.textContent = "No se pudo conectar con el servidor.";
             alertBox.classList.remove("d-none");
             btnGuardar.disabled = false;
+            btnGuardar.setAttribute("aria-busy", "false");
             btnGuardar.textContent = "Guardar Cambios";
         }
     }

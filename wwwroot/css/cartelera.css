@@ -394,9 +394,18 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     color: var(--cine-text);
 }
 
+/* UI/UX REFACTOR: Degradado dorado que nace en la misma tonalidad del borde (0.30) y se funde hacia la superficie */
 .pago-fidelizacion-card {
-    background: radial-gradient(circle at top right, rgba(245, 197, 66, 0.14), transparent 55%), #232833;
-    border: 1px solid rgba(245, 197, 66, 0.3);
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            rgba(245, 197, 66, 0.30) 0%,
+            rgba(245, 197, 66, 0.15) 26%,
+            rgba(245, 197, 66, 0.04) 54%,
+            transparent 76%
+        ),
+        #232833;
+    border: 1px solid rgba(245, 197, 66, 0.30);
     border-radius: 12px;
 }
 
@@ -507,6 +516,60 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .form-control.is-invalid {
     border-color: #ff6b78 !important;
+}
+
+/* ==========================================================
+   UI/UX REFACTOR: PERFIL DE USUARIO (MI CUENTA)
+   ========================================================== */
+.btn-touch-44 {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.badge-genero-chip {
+    background-color: var(--cine-surface-2);
+    border: 1px solid var(--cine-border);
+    color: var(--cine-text);
+    font-weight: 500;
+    padding: 0.45rem 0.85rem;
+}
+
+.btn-chip-genero {
+    min-height: 44px;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    font-weight: 500;
+    background-color: var(--cine-surface-2);
+    border: 1px solid var(--cine-border);
+    color: var(--cine-text);
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+    .btn-chip-genero:hover {
+        border-color: #f1f3f5;
+        color: #ffffff;
+    }
+
+    .btn-chip-genero.activo {
+        background-color: rgba(200, 35, 51, 0.22);
+        border-color: var(--cine-danger-text);
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+.cuenta-table thead th {
+    background-color: var(--cine-surface-2);
+    color: var(--cine-text);
+    font-weight: 600;
+    border-color: var(--cine-border-subtle);
+}
+
+.cuenta-empty-box {
+    background-color: var(--cine-surface);
+    border: 1px dashed var(--cine-border);
+    border-radius: 12px;
 }
 
 /* ==========================================================
