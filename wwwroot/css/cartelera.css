@@ -607,6 +607,62 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     border-radius: 12px;
 }
 
+/* UI/UX REFACTOR: Cohesión visual en Mi Cuenta (Perfil Cinéfilo con rojo fundido + marca de agua Carrete + Tickets en Compras) */
+section[aria-labelledby="tituloPerfilCinefilo"].card {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            rgba(200, 35, 51, 0.34) 0%,
+            rgba(200, 35, 51, 0.16) 28%,
+            rgba(200, 35, 51, 0.04) 54%,
+            transparent 76%
+        ),
+        var(--cine-surface) !important;
+    border-color: rgba(200, 35, 51, 0.34) !important;
+    border-radius: 12px !important;
+}
+
+    section[aria-labelledby="tituloPerfilCinefilo"].card::before {
+        content: "";
+        position: absolute;
+        top: -20px;
+        right: -14px;
+        width: 210px;
+        height: 210px;
+        pointer-events: none;
+        opacity: 0.40;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Ccircle cx='72' cy='52' r='40' stroke='%2316191E' stroke-width='2.4'/%3E%3Ccircle cx='72' cy='52' r='10' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='72' cy='28' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='72' cy='76' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='48' cy='52' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='96' cy='52' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Cpath d='M72 92H26' stroke='%2316191E' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+
+    section[aria-labelledby="tituloPerfilCinefilo"].card > * {
+        position: relative;
+        z-index: 1;
+    }
+
+section[aria-labelledby="tituloHistorialCompras"] article.card {
+    background:
+        linear-gradient(165deg, #232935 0%, var(--cine-surface) 60%) !important;
+    border-radius: 12px !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+    section[aria-labelledby="tituloHistorialCompras"] article.card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(255, 255, 255, 0.28) !important;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    section[aria-labelledby="tituloHistorialCompras"] article.card .border-top {
+        border-top-style: dashed !important;
+        border-top-color: var(--cine-border) !important;
+        padding-top: 0.75rem !important;
+    }
+
 /* ==========================================================
    UI/UX REFACTOR: ASISTENTE CHAT CINERAMA (CLAQUETA BOT + 60-30-10)
    ========================================================== */
