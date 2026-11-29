@@ -430,7 +430,7 @@ namespace CineramaWebApp.Services
             return new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "saludo",
-                RespuestaTexto = $"¡{saludoNombre}! Soy el Asistente Inteligente de Cinerama (IBM Watson).{extra} ¿En qué te ayudo hoy?",
+                RespuestaTexto = $"¡{saludoNombre}! Soy CineramaBot, tu asistente inteligente de Cinerama.{extra} ¿En qué te ayudo hoy?",
                 SugerenciasRapidas = new List<string>
                 {
                     "Recomiéndame una película",

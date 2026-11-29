@@ -41,16 +41,36 @@
 }
 else
 {
-    <!-- UI/UX REFACTOR: Botón flotante accesible (56x56px, aria-expanded, aria-controls) -->
-    <button id="cineramaChatFab"
-            type="button"
-            class="cine-chat-fab"
-            aria-label="Abrir Asistente Cinerama IA"
-            aria-expanded="false"
-            aria-controls="cineramaChatPanel"
-            onclick="toggleCineramaChat()">
-        <i class="bi bi-chat-dots-fill fs-4" aria-hidden="true"></i>
-    </button>
+    <!-- UI/UX REFACTOR: Botón flotante circular grande con mascota Claqueta Bot pulsante y tooltip -->
+    <div id="cineramaChatFabWrap" class="cine-chat-fab-wrap">
+        <button type="button"
+                class="cine-chat-fab-tooltip"
+                onclick="toggleCineramaChat(true)"
+                aria-hidden="true"
+                tabindex="-1">
+            ¿Te ayudo a elegir peli?
+        </button>
+
+        <button id="cineramaChatFab"
+                type="button"
+                class="cine-chat-fab"
+                aria-label="Abrir CineramaBot, Asistente Cinerama IA"
+                aria-expanded="false"
+                aria-controls="cineramaChatPanel"
+                onclick="toggleCineramaChat()">
+            <svg class="cine-clapper-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+                <g class="cine-clapper-top">
+                    <rect x="14" y="16" width="36" height="9" rx="2" fill="#16191E" stroke="#F1F3F5" stroke-width="1.6" />
+                    <path d="M20 16L25 25M30 16L35 25M40 16L45 25" stroke="#F5C542" stroke-width="3" />
+                </g>
+                <rect x="14" y="26" width="36" height="24" rx="4" fill="#1F242D" stroke="#F1F3F5" stroke-width="1.6" />
+                <circle cx="25" cy="36" r="2.7" fill="#FFFFFF" />
+                <circle cx="39" cy="36" r="2.7" fill="#FFFFFF" />
+                <path d="M27 43C29 45.5 35 45.5 37 43" stroke="#F5C542" stroke-width="2.3" stroke-linecap="round" />
+            </svg>
+            <span class="cine-chat-status-dot" aria-hidden="true"></span>
+        </button>
+    </div>
 
     <!-- UI/UX REFACTOR: Panel 60-30-10 con role="dialog", contraste AA y soporte teclado (Esc) -->
     <section id="cineramaChatPanel"
@@ -62,11 +82,18 @@ else
         <header class="cine-chat-header">
             <div class="d-flex align-items-center gap-2">
                 <div class="cine-chat-avatar" aria-hidden="true">
-                    <i class="bi bi-robot fs-5"></i>
+                    <svg width="26" height="26" viewBox="0 0 64 64" fill="none">
+                        <rect x="14" y="16" width="36" height="9" rx="2" fill="#16191E" stroke="#F1F3F5" stroke-width="2" />
+                        <path d="M20 16L25 25M30 16L35 25M40 16L45 25" stroke="#F5C542" stroke-width="3.2" />
+                        <rect x="14" y="26" width="36" height="24" rx="4" fill="#1F242D" stroke="#F1F3F5" stroke-width="2" />
+                        <circle cx="25" cy="36" r="3" fill="#FFFFFF" />
+                        <circle cx="39" cy="36" r="3" fill="#FFFFFF" />
+                        <path d="M27 43C29 45.5 35 45.5 37 43" stroke="#F5C542" stroke-width="2.5" stroke-linecap="round" />
+                    </svg>
                 </div>
                 <div>
-                    <h2 id="cineramaChatTitle" class="h6 fw-bold mb-0 text-white">Asistente Cinerama</h2>
-                    <span class="small text-secondary d-block" style="font-size:0.76rem;">Recomendador IA · IBM Watson</span>
+                    <h2 id="cineramaChatTitle" class="h6 fw-bold mb-0 text-white">CineramaBot</h2>
+                    <span class="small text-secondary d-block" style="font-size:0.76rem;">Asistente Cinerama · IA</span>
                 </div>
             </div>
             <button type="button"
@@ -119,9 +146,11 @@ else
         function toggleCineramaChat(forzarEstado) {
             const panel = document.getElementById("cineramaChatPanel");
             const fab = document.getElementById("cineramaChatFab");
+            const fabWrap = document.getElementById("cineramaChatFabWrap");
             const abrir = typeof forzarEstado === "boolean" ? forzarEstado : !panel.classList.contains("is-open");
 
             panel.classList.toggle("is-open", abrir);
+            fabWrap?.classList.toggle("is-chat-open", abrir);
             fab.setAttribute("aria-expanded", abrir ? "true" : "false");
 
             if (abrir) {

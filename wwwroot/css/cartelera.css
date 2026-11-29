@@ -573,40 +573,125 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* ==========================================================
-   UI/UX REFACTOR: ASISTENTE CHAT CINERAMA (60-30-10, WCAG AA, A11Y)
+   UI/UX REFACTOR: ASISTENTE CHAT CINERAMA (CLAQUETA BOT + 60-30-10)
    ========================================================== */
-.cine-chat-fab {
+@keyframes cineChatFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+}
+
+@keyframes cineChatPulse {
+    0% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(200, 35, 51, 0.58); }
+    70% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 15px rgba(200, 35, 51, 0); }
+    100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(200, 35, 51, 0); }
+}
+
+.cine-chat-fab-wrap {
     position: fixed;
     bottom: 24px;
     right: 24px;
     z-index: 1055;
-    width: 56px;
-    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.cine-chat-fab-tooltip {
+    background-color: #232833;
+    color: var(--cine-text);
+    border: 1px solid var(--cine-border-subtle);
+    border-radius: 10px;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+    .cine-chat-fab-tooltip:hover {
+        border-color: rgba(245, 197, 66, 0.45);
+        color: #ffffff;
+    }
+
+.cine-chat-fab-wrap.is-chat-open .cine-chat-fab-tooltip {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(8px);
+}
+
+.cine-chat-fab {
+    position: relative;
+    width: 70px;
+    height: 70px;
     border-radius: 50%;
-    background-color: var(--cine-accent);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(145deg, #d92b3c, #a71d2a);
+    border: 2px solid rgba(255, 255, 255, 0.22);
     color: #ffffff;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.2s ease, background-color 0.2s ease;
+    padding: 0;
+    cursor: pointer;
+    animation: cineChatPulse 2.4s infinite;
+    transition: transform 0.22s ease, background 0.22s ease;
 }
 
     .cine-chat-fab:hover {
-        background-color: var(--cine-accent-hover);
-        color: #ffffff;
-        transform: translateY(-2px);
+        background: linear-gradient(145deg, #e03344, #961925);
+        transform: scale(1.07);
     }
+
+.cine-chat-fab-wrap.is-chat-open .cine-chat-fab {
+    animation: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.cine-clapper-svg {
+    width: 44px;
+    height: 44px;
+    animation: cineChatFloat 3s ease-in-out infinite;
+    overflow: visible;
+}
+
+.cine-clapper-top {
+    transform-origin: 14px 24px;
+    transition: transform 0.28s ease;
+}
+
+.cine-chat-fab:hover .cine-clapper-top,
+.cine-chat-fab:focus-visible .cine-clapper-top {
+    transform: rotate(-16deg);
+}
+
+.cine-chat-status-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: #4ade80;
+    border: 2px solid var(--cine-bg-base);
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cine-chat-fab,
+    .cine-clapper-svg {
+        animation: none;
+    }
+}
 
 .cine-chat-panel {
     position: fixed;
-    bottom: 92px;
+    bottom: 108px;
     right: 24px;
     width: 390px;
     max-width: calc(100vw - 32px);
     height: 560px;
-    max-height: calc(100vh - 116px);
+    max-height: calc(100vh - 130px);
     z-index: 1055;
     display: none;
     flex-direction: column;
@@ -634,12 +719,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .cine-chat-avatar {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    background-color: rgba(200, 35, 51, 0.18);
-    border: 1px solid rgba(255, 107, 120, 0.45);
-    color: var(--cine-danger-text);
+    background: linear-gradient(145deg, #d92b3c, #a71d2a);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -832,16 +917,32 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     flex-shrink: 0;
 }
 
+@media (max-width: 575.98px) {
+    .cine-chat-fab-tooltip {
+        display: none;
+    }
+}
+
 @media (max-width: 480px) {
-    .cine-chat-fab {
+    .cine-chat-fab-wrap {
         bottom: 16px;
         right: 16px;
+    }
+
+    .cine-chat-fab {
+        width: 62px;
+        height: 62px;
+    }
+
+    .cine-clapper-svg {
+        width: 38px;
+        height: 38px;
     }
 
     .cine-chat-panel {
         left: 12px;
         right: 12px;
-        bottom: 82px;
+        bottom: 90px;
         width: auto;
         max-width: none;
         height: 70vh;
