@@ -1,0 +1,397 @@
+{
+  "name": "Cinerama-Asistente-Recomendador-IA",
+  "description": "Skill de IBM Watson Assistant para el Sistema Web Transaccional de CINERAMA (Proyecto Integrador CIBERTEC). Incluye recomendación personalizada por historial y preferencias, horarios con disponibilidad real, recuperación de boleto PDF y consulta de puntos de fidelización mediante Webhook HTTPS.",
+  "language": "es",
+  "intents": [
+    {
+      "intent": "saludo",
+      "description": "Saludo inicial del usuario",
+      "examples": [
+        { "text": "hola" },
+        { "text": "buenos dias" },
+        { "text": "buenas tardes" },
+        { "text": "hola asistente" },
+        { "text": "ayuda" }
+      ]
+    },
+    {
+      "intent": "recomendar_pelicula",
+      "description": "Solicita recomendación personalizada basada en historial de compras y preferencias cinéfilas",
+      "examples": [
+        { "text": "recomiendame una pelicula" },
+        { "text": "que pelicula me recomiendas hoy" },
+        { "text": "que ver hoy segun mis gustos" },
+        { "text": "estrenos a mi gusto" },
+        { "text": "sugiereme algo bueno en cartelera" }
+      ]
+    },
+    {
+      "intent": "buscar_por_genero",
+      "description": "Busca películas activas en cartelera por género cinematográfico",
+      "examples": [
+        { "text": "que peliculas de terror hay" },
+        { "text": "quiero ver una comedia" },
+        { "text": "tienen peliculas de accion" },
+        { "text": "muestrame peliculas de animacion" },
+        { "text": "alguna pelicula de ciencia ficcion" }
+      ]
+    },
+    {
+      "intent": "recomendar_por_plan",
+      "description": "Recomienda películas según compañía o duración disponible",
+      "examples": [
+        { "text": "voy con ninos que puedo ver" },
+        { "text": "plan en familia para hoy" },
+        { "text": "algo para ver en pareja" },
+        { "text": "quiero una pelicula corta" },
+        { "text": "tengo poco tiempo algo rapido" }
+      ]
+    },
+    {
+      "intent": "horarios_hoy",
+      "description": "Consulta funciones próximas con disponibilidad real de asientos",
+      "examples": [
+        { "text": "horarios disponibles hoy" },
+        { "text": "que funciones hay hoy" },
+        { "text": "quedan asientos libres" },
+        { "text": "horarios para spider-man" },
+        { "text": "cuantas butacas libres hay" }
+      ]
+    },
+    {
+      "intent": "consultar_puntos",
+      "description": "Consulta saldo de Puntos Cinerama y simulador de canje",
+      "examples": [
+        { "text": "cuantos puntos tengo" },
+        { "text": "mis puntos cinerama" },
+        { "text": "como canjeo mis puntos" },
+        { "text": "para que me alcanzan mis puntos" },
+        { "text": "cuanto descuento tengo con puntos" }
+      ]
+    },
+    {
+      "intent": "mi_ultimo_boleto",
+      "description": "Recupera el último boleto digital PDF con código QR del cliente autenticado",
+      "examples": [
+        { "text": "donde esta mi boleto" },
+        { "text": "quiero descargar mi ultimo boleto" },
+        { "text": "ver mi ultima entrada" },
+        { "text": "necesito mi ticket pdf" },
+        { "text": "codigo qr de mi compra" }
+      ]
+    },
+    {
+      "intent": "consultar_sedes",
+      "description": "Lista complejos y ubicaciones de Cinerama",
+      "examples": [
+        { "text": "que cines tienen" },
+        { "text": "donde quedan las sedes de cinerama" },
+        { "text": "cines en lima" },
+        { "text": "ver sedes disponibles" },
+        { "text": "direccion de cinerama pacifico" }
+      ]
+    },
+    {
+      "intent": "soporte_compra",
+      "description": "Resuelve dudas sobre pagos, límite de entradas y compra como invitado",
+      "examples": [
+        { "text": "aceptan yape o plin" },
+        { "text": "puedo comprar sin registrarme" },
+        { "text": "cuantas entradas puedo comprar como maximo" },
+        { "text": "cuales son los metodos de pago" },
+        { "text": "como funciona la compra como invitado" }
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "entity": "genero",
+      "values": [
+        { "type": "synonyms", "value": "Acción", "synonyms": ["accion", "action", "peleas"] },
+        { "type": "synonyms", "value": "Aventura", "synonyms": ["aventura", "aventuras"] },
+        { "type": "synonyms", "value": "Animación", "synonyms": ["animacion", "dibujos", "animada"] },
+        { "type": "synonyms", "value": "Ciencia Ficción", "synonyms": ["ciencia ficcion", "sci-fi", "espacio"] },
+        { "type": "synonyms", "value": "Comedia", "synonyms": ["comedia", "risa", "graciosa"] },
+        { "type": "synonyms", "value": "Drama", "synonyms": ["drama", "dramatica"] },
+        { "type": "synonyms", "value": "Terror", "synonyms": ["terror", "miedo", "horror", "susto"] },
+        { "type": "synonyms", "value": "Romance", "synonyms": ["romance", "romantica", "amor"] }
+      ]
+    },
+    {
+      "entity": "plan",
+      "values": [
+        { "type": "synonyms", "value": "ninos", "synonyms": ["ninos", "niños", "familia", "hijos", "infantil"] },
+        { "type": "synonyms", "value": "pareja", "synonyms": ["pareja", "cita", "novia", "novio"] },
+        { "type": "synonyms", "value": "corta", "synonyms": ["corta", "rapida", "poco tiempo"] }
+      ]
+    }
+  ],
+  "webhooks": [
+    {
+      "url": "https://TU-APP-EN-LA-NUBE/api/watson/webhook",
+      "name": "main_webhook",
+      "headers": [
+        {
+          "name": "X-Watson-Secret",
+          "value": "cinerama-watson-secret-2026"
+        }
+      ]
+    }
+  ],
+  "dialog_nodes": [
+    {
+      "type": "standard",
+      "title": "Bienvenido",
+      "dialog_node": "node_bienvenido",
+      "conditions": "welcome || #saludo",
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "¡Hola! Soy el Asistente Inteligente de CINERAMA. Puedo recomendarte películas según tus gustos, revisar horarios con asientos libres, consultar tus puntos o recuperar tu último boleto PDF." }
+            ],
+            "selection_policy": "sequential"
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Recomendación Personalizada (Webhook)",
+      "dialog_node": "node_recomendar",
+      "previous_sibling": "node_bienvenido",
+      "conditions": "#recomendar_pelicula",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "recomendar_pelicula",
+            "userId": "$user_id"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Buscar por Género (Webhook)",
+      "dialog_node": "node_buscar_genero",
+      "previous_sibling": "node_recomendar",
+      "conditions": "#buscar_por_genero || @genero",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "buscar_por_genero",
+            "userId": "$user_id",
+            "genero": "@genero"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Recomendar por Plan (Webhook)",
+      "dialog_node": "node_plan",
+      "previous_sibling": "node_buscar_genero",
+      "conditions": "#recomendar_por_plan || @plan",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "recomendar_por_plan",
+            "userId": "$user_id",
+            "plan": "@plan"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Horarios y Asientos Libres (Webhook)",
+      "dialog_node": "node_horarios",
+      "previous_sibling": "node_plan",
+      "conditions": "#horarios_hoy",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "horarios_hoy"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Consultar Puntos y Descuentos (Webhook)",
+      "dialog_node": "node_puntos",
+      "previous_sibling": "node_horarios",
+      "conditions": "#consultar_puntos",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "consultar_puntos",
+            "userId": "$user_id"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Recuperar Último Boleto PDF (Webhook)",
+      "dialog_node": "node_ultimo_boleto",
+      "previous_sibling": "node_puntos",
+      "conditions": "#mi_ultimo_boleto",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "mi_ultimo_boleto",
+            "userId": "$user_id"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Consultar Sedes (Webhook)",
+      "dialog_node": "node_sedes",
+      "previous_sibling": "node_ultimo_boleto",
+      "conditions": "#consultar_sedes",
+      "actions": [
+        {
+          "name": "main_webhook",
+          "type": "webhook",
+          "parameters": {
+            "intent": "consultar_sedes"
+          },
+          "result_variable": "webhook_result"
+        }
+      ],
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "<? $webhook_result.respuestaTexto ?>" }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "Soporte de Compra",
+      "dialog_node": "node_soporte",
+      "previous_sibling": "node_sedes",
+      "conditions": "#soporte_compra",
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "Puedes comprar hasta 6 entradas por operación como invitado o cliente registrado. Aceptamos Tarjeta, Yape/Plin y Puntos Cinerama (100 pts = 1 entrada 2D gratis | 10 pts = S/ 1.00)." }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "type": "standard",
+      "title": "En otros casos",
+      "dialog_node": "node_fallback",
+      "previous_sibling": "node_soporte",
+      "conditions": "anything_else",
+      "output": {
+        "generic": [
+          {
+            "response_type": "text",
+            "values": [
+              { "text": "No entendí bien tu consulta. Puedes preguntarme: 'Recomiéndame una película', 'Horarios disponibles hoy', 'Cuántos puntos tengo' o 'Quiero descargar mi último boleto'." }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "counterexamples": [],
+  "system_settings": {
+    "off_topic": { "enabled": true },
+    "disambiguation": { "enabled": true, "none_of_the_above_prompt": "Ninguna de las anteriores" }
+  },
+  "learning_opt_out": false,
+  "schema_version": "2020-04-01"
+}

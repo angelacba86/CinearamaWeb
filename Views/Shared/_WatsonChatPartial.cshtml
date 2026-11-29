@@ -1,0 +1,312 @@
+@inject IConfiguration Configuration
+@using System.Security.Claims
+@{
+    bool useIbmCloud = Configuration.GetValue<bool>("WatsonSettings:UseIBMCloud");
+    string integrationId = Configuration["WatsonSettings:IntegrationId"] ?? "";
+    string region = Configuration["WatsonSettings:Region"] ?? "us-south";
+    string serviceInstanceId = Configuration["WatsonSettings:ServiceInstanceId"] ?? "";
+    bool ibmConfigurado = useIbmCloud && !string.IsNullOrWhiteSpace(integrationId) && !string.IsNullOrWhiteSpace(serviceInstanceId);
+    string userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+    string primerNombre = User.Identity?.Name?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Invitado";
+}
+
+@if (ibmConfigurado)
+{
+    <!-- MODO 1: IBM WATSON ASSISTANT WEB CHAT SDK v2 (IBM CLOUD) -->
+    <script>
+        window.watsonAssistantChatOptions = {
+            integrationID: "@integrationId",
+            region: "@region",
+            serviceInstanceID: "@serviceInstanceId",
+            onLoad: async (instance) => {
+                instance.on({
+                    type: 'pre:send',
+                    handler: (event) => {
+                        event.data.context = event.data.context || {};
+                        event.data.context.skills = event.data.context.skills || {};
+                        event.data.context.skills['main skill'] = event.data.context.skills['main skill'] || { user_defined: {} };
+                        event.data.context.skills['main skill'].user_defined.user_id = "@userIdClaim";
+                        event.data.context.skills['main skill'].user_defined.user_name = "@primerNombre";
+                    }
+                });
+                await instance.render();
+            }
+        };
+        setTimeout(function () {
+            const t = document.createElement('script');
+            t.src = "https://web-chat.global.assistant.watson.appdomain.cloud/versions/latest/WatsonAssistantChatEntry.js";
+            document.head.appendChild(t);
+        });
+    </script>
+}
+else
+{
+    <!-- UI/UX REFACTOR: Botón flotante accesible (56x56px, aria-expanded, aria-controls) -->
+    <button id="cineramaChatFab"
+            type="button"
+            class="cine-chat-fab"
+            aria-label="Abrir Asistente Cinerama IA"
+            aria-expanded="false"
+            aria-controls="cineramaChatPanel"
+            onclick="toggleCineramaChat()">
+        <i class="bi bi-chat-dots-fill fs-4" aria-hidden="true"></i>
+    </button>
+
+    <!-- UI/UX REFACTOR: Panel 60-30-10 con role="dialog", contraste AA y soporte teclado (Esc) -->
+    <section id="cineramaChatPanel"
+             class="cine-chat-panel"
+             role="dialog"
+             aria-modal="false"
+             aria-labelledby="cineramaChatTitle">
+
+        <header class="cine-chat-header">
+            <div class="d-flex align-items-center gap-2">
+                <div class="cine-chat-avatar" aria-hidden="true">
+                    <i class="bi bi-robot fs-5"></i>
+                </div>
+                <div>
+                    <h2 id="cineramaChatTitle" class="h6 fw-bold mb-0 text-white">Asistente Cinerama</h2>
+                    <span class="small text-secondary d-block" style="font-size:0.76rem;">Recomendador IA · IBM Watson</span>
+                </div>
+            </div>
+            <button type="button"
+                    class="cine-chat-close"
+                    onclick="toggleCineramaChat(false)"
+                    aria-label="Cerrar asistente">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <!-- UI/UX REFACTOR: Región viva accesible para lectores de pantalla -->
+        <div id="cineramaChatBody" class="cine-chat-body" role="log" aria-live="polite" aria-relevant="additions"></div>
+
+        <!-- Chips de sugerencias con ergonomía táctil uniforme -->
+        <div id="cineramaChatChips" class="cine-chat-chips" aria-label="Sugerencias rápidas"></div>
+
+        <!-- Formulario con label accesible y prevención de doble envío -->
+        <form id="cineramaChatForm" class="cine-chat-form" onsubmit="enviarMensajeChat(event)">
+            <label for="cineramaChatInput" class="visually-hidden">Escribe tu consulta para el asistente</label>
+            <input type="text"
+                   id="cineramaChatInput"
+                   class="form-control cine-chat-input"
+                   placeholder="Pregúntame qué ver hoy..."
+                   maxlength="200"
+                   autocomplete="off" />
+            <button type="submit"
+                    id="cineramaChatSendBtn"
+                    class="btn btn-danger cine-chat-send"
+                    aria-label="Enviar mensaje">
+                <i class="bi bi-send-fill" aria-hidden="true"></i>
+            </button>
+        </form>
+    </section>
+
+    <script>
+        let cineramaChatIniciado = false;
+        let cineramaChatEnviando = false;
+        let ultimoPayloadChat = null;
+
+        // UI/UX REFACTOR: Cerrar panel con tecla Escape y devolver foco al botón flotante
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                const panel = document.getElementById("cineramaChatPanel");
+                if (panel && panel.classList.contains("is-open")) {
+                    toggleCineramaChat(false);
+                }
+            }
+        });
+
+        function toggleCineramaChat(forzarEstado) {
+            const panel = document.getElementById("cineramaChatPanel");
+            const fab = document.getElementById("cineramaChatFab");
+            const abrir = typeof forzarEstado === "boolean" ? forzarEstado : !panel.classList.contains("is-open");
+
+            panel.classList.toggle("is-open", abrir);
+            fab.setAttribute("aria-expanded", abrir ? "true" : "false");
+
+            if (abrir) {
+                if (!cineramaChatIniciado) {
+                    cineramaChatIniciado = true;
+                    consultarAsistente({ Intent: "saludo" });
+                }
+                setTimeout(() => document.getElementById("cineramaChatInput")?.focus(), 80);
+            } else {
+                fab.focus();
+            }
+        }
+
+        // UI/UX REFACTOR: Bloqueo de controles durante peticiones en curso (evita doble envío)
+        function setEstadoEnvioChat(cargando) {
+            cineramaChatEnviando = cargando;
+            const input = document.getElementById("cineramaChatInput");
+            const sendBtn = document.getElementById("cineramaChatSendBtn");
+            if (input) input.disabled = cargando;
+            if (sendBtn) sendBtn.disabled = cargando;
+            document.querySelectorAll("#cineramaChatChips .cine-chat-chip").forEach(btn => {
+                btn.disabled = cargando;
+            });
+        }
+
+        function enviarMensajeChat(e) {
+            e.preventDefault();
+            if (cineramaChatEnviando) return;
+            const input = document.getElementById("cineramaChatInput");
+            const texto = input.value.trim();
+            if (!texto) return;
+            input.value = "";
+            agregarBurbujaUsuario(texto);
+            consultarAsistente({ Mensaje: texto });
+        }
+
+        function enviarChipChat(texto) {
+            if (cineramaChatEnviando) return;
+            agregarBurbujaUsuario(texto);
+            consultarAsistente({ Mensaje: texto });
+        }
+
+        function agregarBurbujaUsuario(texto) {
+            const body = document.getElementById("cineramaChatBody");
+            const div = document.createElement("div");
+            div.className = "cine-chat-msg-user";
+            div.textContent = texto;
+            body.appendChild(div);
+            body.scrollTop = body.scrollHeight;
+        }
+
+        function crearTarjetaSegura(t) {
+            const card = document.createElement("article");
+            card.className = "cine-chat-card";
+
+            if (t.imagenUrl) {
+                const img = document.createElement("img");
+                img.src = t.imagenUrl;
+                img.alt = t.titulo || "Afiche";
+                img.className = "cine-chat-card-thumb";
+                img.onerror = () => { img.style.display = "none"; };
+                card.appendChild(img);
+            } else {
+                const iconWrap = document.createElement("div");
+                iconWrap.className = "cine-chat-card-icon";
+                iconWrap.setAttribute("aria-hidden", "true");
+                iconWrap.innerHTML = '<i class="bi bi-ticket-perforated-fill"></i>';
+                card.appendChild(iconWrap);
+            }
+
+            const info = document.createElement("div");
+            info.className = "flex-grow-1 overflow-hidden";
+
+            const titulo = document.createElement("div");
+            titulo.className = "fw-bold text-white small text-truncate";
+            titulo.textContent = t.titulo || "";
+            info.appendChild(titulo);
+
+            if (t.subtitulo) {
+                const sub = document.createElement("div");
+                sub.className = "cine-chat-card-meta";
+                sub.textContent = t.subtitulo;
+                info.appendChild(sub);
+            }
+
+            if (t.descripcion) {
+                const desc = document.createElement("div");
+                desc.className = "cine-chat-card-desc text-truncate";
+                desc.textContent = t.descripcion;
+                info.appendChild(desc);
+            }
+
+            const link = document.createElement("a");
+            link.href = t.urlAccion || "/Cartelera/Index";
+            if ((t.urlAccion || "").endsWith(".pdf")) {
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+            }
+            link.className = "btn btn-outline-light cine-chat-card-cta mt-2";
+            link.textContent = (t.textoBoton || "Ver más") + " ";
+            const arrow = document.createElement("i");
+            arrow.className = "bi bi-arrow-right";
+            arrow.setAttribute("aria-hidden", "true");
+            link.appendChild(arrow);
+
+            info.appendChild(link);
+            card.appendChild(info);
+            return card;
+        }
+
+        async function consultarAsistente(payload) {
+            ultimoPayloadChat = payload;
+            setEstadoEnvioChat(true);
+
+            const body = document.getElementById("cineramaChatBody");
+            const loader = document.createElement("div");
+            loader.className = "cine-chat-msg-bot text-secondary d-flex align-items-center gap-2";
+            loader.innerHTML = '<span class="spinner-border spinner-border-sm text-danger" role="status" aria-hidden="true"></span><span>Consultando cartelera...</span>';
+            body.appendChild(loader);
+            body.scrollTop = body.scrollHeight;
+
+            try {
+                const res = await fetch("/api/watson/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                const data = await res.json();
+                loader.remove();
+
+                const msg = document.createElement("div");
+                msg.className = "cine-chat-msg-bot";
+                msg.textContent = data.respuestaTexto || "Aquí tienes la información solicitada.";
+                body.appendChild(msg);
+
+                if (data.tarjetas && data.tarjetas.length > 0) {
+                    data.tarjetas.forEach(t => body.appendChild(crearTarjetaSegura(t)));
+                }
+
+                renderizarChips(data.sugerenciasRapidas || []);
+                body.scrollTop = body.scrollHeight;
+            } catch (err) {
+                loader.remove();
+                // UI/UX REFACTOR: Estado de error con botón de reintento explícito
+                const errBox = document.createElement("div");
+                errBox.className = "cine-chat-msg-error";
+                const errText = document.createElement("div");
+                errText.textContent = "No pudimos conectarnos con el asistente en este momento.";
+                errBox.appendChild(errText);
+
+                const retryBtn = document.createElement("button");
+                retryBtn.type = "button";
+                retryBtn.className = "btn btn-sm btn-outline-light mt-2";
+                retryBtn.textContent = "Reintentar";
+                retryBtn.onclick = () => {
+                    errBox.remove();
+                    if (ultimoPayloadChat) consultarAsistente(ultimoPayloadChat);
+                };
+                errBox.appendChild(retryBtn);
+                body.appendChild(errBox);
+                body.scrollTop = body.scrollHeight;
+                console.error(err);
+            } finally {
+                setEstadoEnvioChat(false);
+                document.getElementById("cineramaChatInput")?.focus();
+            }
+        }
+
+        function renderizarChips(lista) {
+            const cont = document.getElementById("cineramaChatChips");
+            cont.innerHTML = "";
+            if (!lista || lista.length === 0) {
+                cont.style.display = "none";
+                return;
+            }
+            cont.style.display = "flex";
+            lista.forEach(texto => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "cine-chat-chip";
+                btn.textContent = texto;
+                btn.onclick = () => enviarChipChat(texto);
+                cont.appendChild(btn);
+            });
+        }
+    </script>
+}
