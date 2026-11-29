@@ -394,8 +394,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     color: var(--cine-text);
 }
 
-/* UI/UX REFACTOR: Degradado dorado que nace en la misma tonalidad del borde (0.30) y se funde hacia la superficie */
+/* UI/UX REFACTOR: Degradado dorado que nace en la tonalidad del borde (0.30) + marca de agua Boleto VIP */
 .pago-fidelizacion-card {
+    position: relative;
+    overflow: hidden;
     background:
         radial-gradient(
             ellipse at 100% 0%,
@@ -408,6 +410,26 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     border: 1px solid rgba(245, 197, 66, 0.30);
     border-radius: 12px;
 }
+
+    .pago-fidelizacion-card::before {
+        content: "";
+        position: absolute;
+        top: -22px;
+        right: -16px;
+        width: 225px;
+        height: 225px;
+        pointer-events: none;
+        opacity: 0.42;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Cg transform='rotate(-18 64 56)'%3E%3Cpath d='M16 36H108V48C103 48 100 51.5 100 56C100 60.5 103 64 108 64V76H16V64C21 64 24 60.5 24 56C24 51.5 21 48 16 48V36Z' stroke='%2316191E' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cline x1='42' y1='36' x2='42' y2='76' stroke='%2316191E' stroke-width='1.8' stroke-dasharray='4 4'/%3E%3Cpath d='M74 44L77 52L85 52.5L79 57.5L81 65L74 60.5L67 65L69 57.5L63 52.5L71 52L74 44Z' stroke='%2316191E' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .pago-fidelizacion-card > * {
+        position: relative;
+        z-index: 1;
+    }
 
 .badge-club-vip {
     display: inline-flex;
@@ -566,6 +588,19 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     border-color: var(--cine-border-subtle);
 }
 
+/* UI/UX REFACTOR: Evita que la columna Detalle se aplaste en 4 líneas en 360px */
+.cuenta-table td:nth-child(3) {
+    min-width: 190px;
+}
+
+/* UI/UX REFACTOR: Área táctil mínima 44x44px en botón cerrar de modales */
+.modal-header .btn-close {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: -0.5rem -0.5rem -0.5rem auto;
+}
+
 .cuenta-empty-box {
     background-color: var(--cine-surface);
     border: 1px dashed var(--cine-border);
@@ -590,7 +625,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     position: fixed;
     bottom: 24px;
     right: 24px;
-    z-index: 1055;
+    z-index: 1040; /* Por encima del navbar (1020), por debajo de modales Bootstrap (1050/1055) */
     display: flex;
     align-items: center;
     gap: 12px;
@@ -692,7 +727,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     max-width: calc(100vw - 32px);
     height: 560px;
     max-height: calc(100vh - 130px);
-    z-index: 1055;
+    z-index: 1040;
     display: none;
     flex-direction: column;
     background-color: var(--cine-surface);
