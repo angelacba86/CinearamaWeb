@@ -1,0 +1,65 @@
+using System.Data;
+using CineramaWebApp.Models.DTOs;
+using Dapper;
+using Microsoft.Data.SqlClient;
+
+namespace CineramaWebApp.Repositories
+{
+    public class RecomendacionRepository : IRecomendacionRepository
+    {
+        private readonly string _connectionString;
+
+        public RecomendacionRepository(IConfiguration configuration)
+        {
+            _connectionString = configuration.GetConnectionString("CineramaConnection")!;
+        }
+
+        public async Task<PerfilCinefiloDTO?> ObtenerPerfilCinefiloAsync(int idUsuario)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            return await connection.QueryFirstOrDefaultAsync<PerfilCinefiloDTO>(
+                "sp_ObtenerPerfilCinefiloUsuario",
+                new { idUsuario },
+                commandType: CommandType.StoredProcedure);
+        }
+
+        public async Task<IEnumerable<PeliculaRecomendadaDTO>> RecomendarPeliculasAsync(
+            int? idUsuario = null,
+            int? idCine = null,
+            string? generoFiltro = null,
+            string? clasificacionFiltro = null,
+            int? duracionMax = null)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            return await connection.QueryAsync<PeliculaRecomendadaDTO>(
+                "sp_RecomendarPeliculasPorHistorial",
+                new
+                {
+                    idUsuario,
+                    idCine,
+                    generoFiltro,
+                    clasificacionFiltro,
+                    duracionMax
+                },
+                commandType: CommandType.StoredProcedure);
+        }
+
+        public async Task<IEnumerable<HorarioDisponibleDTO>> ObtenerHorariosDisponiblesHoyAsync(string? tituloFiltro = null, int? idCine = null)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            return await connection.QueryAsync<HorarioDisponibleDTO>(
+                "sp_ObtenerHorariosDisponiblesHoy",
+                new { tituloFiltro, idCine },
+                commandType: CommandType.StoredProcedure);
+        }
+
+        public async Task<UltimoBoletoDTO?> ObtenerUltimoBoletoUsuarioAsync(int idUsuario)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            return await connection.QueryFirstOrDefaultAsync<UltimoBoletoDTO>(
+                "sp_ObtenerUltimoBoletoUsuario",
+                new { idUsuario },
+                commandType: CommandType.StoredProcedure);
+        }
+    }
+}
