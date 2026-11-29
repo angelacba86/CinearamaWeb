@@ -7,6 +7,13 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="CineramaWebApp.Tests\**" />
+    <Content Remove="CineramaWebApp.Tests\**" />
+    <EmbeddedResource Remove="CineramaWebApp.Tests\**" />
+    <None Remove="CineramaWebApp.Tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Folder Include="Views\Reserva\" />
     <Folder Include="wwwroot\boletos\" />
   </ItemGroup>
