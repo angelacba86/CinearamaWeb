@@ -14,6 +14,7 @@ builder.Services.AddScoped<IVentaRepository, VentaRepository>();
 
 builder.Services.AddScoped<IVentaService, VentaService>();
 builder.Services.AddScoped<IBoletoService, BoletoService>();
+builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IFidelizacionService, FidelizacionService>();
 // Registrar Servicio de Autenticación
 builder.Services.AddScoped<IAuthService, AuthService>();
