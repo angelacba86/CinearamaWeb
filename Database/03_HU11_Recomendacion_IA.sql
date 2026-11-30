@@ -190,7 +190,7 @@ END;
 GO
 
 -- ----------------------------------------------------------------------------
--- 4. OBTENER ÚLTIMO BOLETO DIGITAL DEL USUARIO (PARA DESCARGA RÁPIDA EN CHAT)
+-- 4. OBTENER BOLETOS DIGITALES VIGENTES DEL USUARIO (FUNCIONES QUE AÚN NO ACABAN)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE sp_ObtenerUltimoBoletoUsuario
     @idUsuario INT
@@ -198,7 +198,7 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
-    SELECT TOP 1
+    SELECT TOP 5
         v.idVenta AS IdVenta,
         ISNULL(b.codigoQR, 'QR-CINERAMA-' + CAST(v.idVenta AS VARCHAR)) AS CodigoTicket,
         ISNULL(b.urlPDF, '') AS UrlPDF,
@@ -215,6 +215,7 @@ BEGIN
     INNER JOIN Cine c ON s.idCine = c.idCine
     LEFT JOIN Boleto b ON b.idVenta = v.idVenta
     WHERE v.idUsuario = @idUsuario
-    ORDER BY v.fecha DESC, v.idVenta DESC;
+      AND DATEADD(MINUTE, p.duracionMinutos, f.horario) >= GETDATE()
+    ORDER BY f.horario ASC, v.idVenta DESC;
 END;
 GO

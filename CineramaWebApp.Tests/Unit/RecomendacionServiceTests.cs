@@ -97,19 +97,33 @@ namespace CineramaWebApp.Tests.Unit
         }
 
         [Fact]
-        public async Task ProcesarConsultaAsync_UltimoBoleto_ConUsuarioLogueado_DebeRetornarLinkPdf()
+        public async Task ProcesarConsultaAsync_BoletosVigentes_ConUsuarioLogueado_DebeRetornarLinksPdf()
         {
-            _recRepoMock.Setup(r => r.ObtenerUltimoBoletoUsuarioAsync(10))
-                .ReturnsAsync(new UltimoBoletoDTO
+            _recRepoMock.Setup(r => r.ObtenerBoletosVigentesUsuarioAsync(10))
+                .ReturnsAsync(new List<UltimoBoletoDTO>
                 {
-                    IdVenta = 16,
-                    CodigoTicket = "QR-CINERAMA-16",
-                    UrlPDF = "/boletos/ticket_16.pdf",
-                    Pelicula = "Spider-Man: Un Nuevo Día",
-                    Cine = "CINERAMA PACIFICO",
-                    Sala = "Sala 2",
-                    Horario = DateTime.Today.AddHours(17),
-                    MontoFinal = 24.00m
+                    new()
+                    {
+                        IdVenta = 16,
+                        CodigoTicket = "QR-CINERAMA-16",
+                        UrlPDF = "/boletos/ticket_16.pdf",
+                        Pelicula = "Spider-Man: Un Nuevo Día",
+                        Cine = "CINERAMA PACIFICO",
+                        Sala = "Sala 2",
+                        Horario = DateTime.Now.AddHours(2),
+                        MontoFinal = 24.00m
+                    },
+                    new()
+                    {
+                        IdVenta = 17,
+                        CodigoTicket = "QR-CINERAMA-17",
+                        UrlPDF = "/boletos/ticket_17.pdf",
+                        Pelicula = "Moana 2",
+                        Cine = "CINERAMA MINKA",
+                        Sala = "Sala 1",
+                        Horario = DateTime.Now.AddDays(1),
+                        MontoFinal = 18.00m
+                    }
                 });
 
             var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
@@ -119,8 +133,9 @@ namespace CineramaWebApp.Tests.Unit
             });
 
             Assert.True(resp.Exito);
-            Assert.Single(resp.Tarjetas);
+            Assert.Equal(2, resp.Tarjetas.Count);
             Assert.Equal("/boletos/ticket_16.pdf", resp.Tarjetas[0].UrlAccion);
+            Assert.Equal("/boletos/ticket_17.pdf", resp.Tarjetas[1].UrlAccion);
         }
     }
 }

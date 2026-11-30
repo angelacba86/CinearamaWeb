@@ -339,13 +339,13 @@ namespace CineramaWebApp.Services
                 return new WatsonWebhookResponseDTO
                 {
                     IntentDetectado = "mi_ultimo_boleto",
-                    RespuestaTexto = "Para recuperar y descargar tu último boleto digital, primero inicia sesión en tu cuenta Cinerama.",
+                    RespuestaTexto = "Para recuperar y descargar tus boletos digitales vigentes, primero inicia sesión en tu cuenta Cinerama.",
                     Tarjetas = new List<WatsonTarjetaDTO>
                     {
                         new()
                         {
                             Titulo = "Recuperar mis Boletos",
-                            Subtitulo = "Acceso a tu historial y descargas PDF + QR",
+                            Subtitulo = "Acceso a tus entradas vigentes en PDF + QR",
                             TextoBoton = "Iniciar Sesión",
                             UrlAccion = "/Venta/Identificacion"
                         }
@@ -354,34 +354,49 @@ namespace CineramaWebApp.Services
                 };
             }
 
-            var boleto = await _recomendacionRepository.ObtenerUltimoBoletoUsuarioAsync(userId.Value);
-            if (boleto == null)
+            var boletos = (await _recomendacionRepository.ObtenerBoletosVigentesUsuarioAsync(userId.Value)).ToList();
+            if (!boletos.Any())
             {
                 return new WatsonWebhookResponseDTO
                 {
                     IntentDetectado = "mi_ultimo_boleto",
-                    RespuestaTexto = $"{saludoNombre}, aún no tienes compras registradas en tu cuenta. ¿Te recomiendo una película para hoy?",
+                    RespuestaTexto = $"{saludoNombre}, no tienes boletos vigentes para funciones en curso o próximas. Puedes ver tu historial pasado en Mi Cuenta o elegir una película para hoy.",
+                    Tarjetas = new List<WatsonTarjetaDTO>
+                    {
+                        new()
+                        {
+                            Titulo = "Historial de Compras",
+                            Subtitulo = "Revisa tus funciones pasadas y puntos acumulados",
+                            TextoBoton = "Ir a Mi Cuenta",
+                            UrlAccion = "/Cuenta/MiCuenta"
+                        }
+                    },
                     SugerenciasRapidas = new List<string> { "Recomiéndame una película", "Horarios disponibles hoy" }
                 };
             }
 
-            return new WatsonWebhookResponseDTO
+            var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "mi_ultimo_boleto",
-                RespuestaTexto = $"{saludoNombre}, encontré tu último boleto digital ({boleto.CodigoTicket}) para {boleto.Pelicula}:",
-                Tarjetas = new List<WatsonTarjetaDTO>
-                {
-                    new()
-                    {
-                        Titulo = $"{boleto.Pelicula} ({boleto.CodigoTicket})",
-                        Subtitulo = $"{boleto.Cine} · {boleto.Sala} · {boleto.Horario:dd/MM/yyyy HH:mm}",
-                        Descripcion = $"Monto pagado: S/ {boleto.MontoFinal:F2}",
-                        TextoBoton = string.IsNullOrWhiteSpace(boleto.UrlPDF) ? "Ver en Mi Cuenta" : "Descargar PDF + QR",
-                        UrlAccion = string.IsNullOrWhiteSpace(boleto.UrlPDF) ? "/Cuenta/MiCuenta" : boleto.UrlPDF
-                    }
-                },
+                RespuestaTexto = boletos.Count == 1
+                    ? $"{saludoNombre}, tienes 1 boleto vigente listo para descargar ({boletos[0].CodigoTicket}):"
+                    : $"{saludoNombre}, tienes {boletos.Count} boletos vigentes para funciones que aún no terminan:",
                 SugerenciasRapidas = new List<string> { "Mis puntos", "Recomiéndame una película" }
             };
+
+            foreach (var boleto in boletos)
+            {
+                resp.Tarjetas.Add(new WatsonTarjetaDTO
+                {
+                    Titulo = $"{boleto.Pelicula} ({boleto.CodigoTicket})",
+                    Subtitulo = $"{boleto.Cine} · {boleto.Sala} · {boleto.Horario:dd/MM/yyyy HH:mm}",
+                    Descripcion = $"Monto pagado: S/ {boleto.MontoFinal:F2}",
+                    TextoBoton = string.IsNullOrWhiteSpace(boleto.UrlPDF) ? "Ver en Mi Cuenta" : "Descargar PDF + QR",
+                    UrlAccion = string.IsNullOrWhiteSpace(boleto.UrlPDF) ? "/Cuenta/MiCuenta" : boleto.UrlPDF
+                });
+            }
+
+            return resp;
         }
 
         private async Task<WatsonWebhookResponseDTO> ConstruirListaSedesAsync()

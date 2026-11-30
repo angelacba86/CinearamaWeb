@@ -53,10 +53,10 @@ namespace CineramaWebApp.Repositories
                 commandType: CommandType.StoredProcedure);
         }
 
-        public async Task<UltimoBoletoDTO?> ObtenerUltimoBoletoUsuarioAsync(int idUsuario)
+        public async Task<IEnumerable<UltimoBoletoDTO>> ObtenerBoletosVigentesUsuarioAsync(int idUsuario)
         {
             using var connection = new SqlConnection(_connectionString);
-            return await connection.QueryFirstOrDefaultAsync<UltimoBoletoDTO>(
+            return await connection.QueryAsync<UltimoBoletoDTO>(
                 "sp_ObtenerUltimoBoletoUsuario",
                 new { idUsuario },
                 commandType: CommandType.StoredProcedure);

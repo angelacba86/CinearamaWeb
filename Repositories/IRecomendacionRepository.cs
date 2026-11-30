@@ -12,6 +12,6 @@ namespace CineramaWebApp.Repositories
             string? clasificacionFiltro = null,
             int? duracionMax = null);
         Task<IEnumerable<HorarioDisponibleDTO>> ObtenerHorariosDisponiblesHoyAsync(string? tituloFiltro = null, int? idCine = null);
-        Task<UltimoBoletoDTO?> ObtenerUltimoBoletoUsuarioAsync(int idUsuario);
+        Task<IEnumerable<UltimoBoletoDTO>> ObtenerBoletosVigentesUsuarioAsync(int idUsuario);
     }
 }

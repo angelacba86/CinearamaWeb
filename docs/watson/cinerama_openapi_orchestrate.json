@@ -1,0 +1,101 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Cinerama Perú - API Asistente IA",
+    "description": "Webhook oficial de CineramaWebApp en Azure para consultar cartelera, recomendaciones personalizadas, horarios con asientos libres, sedes y Puntos Cinerama.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://cinerama-webapp-pe-d6g6egbub8htf6by.chilecentral-01.azurewebsites.net",
+      "description": "Servidor de Producción CineramaWebApp en Microsoft Azure"
+    }
+  ],
+  "paths": {
+    "/api/watson/webhook": {
+      "post": {
+        "operationId": "consultarCineramaWebhook",
+        "summary": "Consulta en vivo la cartelera, recomendaciones, horarios, sedes y fidelización de Cinerama",
+        "description": "Invoca el motor de recomendación y consulta de BD_CINERAMA en Azure SQL según la intención del usuario.",
+        "parameters": [
+          {
+            "name": "X-Watson-Secret",
+            "in": "header",
+            "required": true,
+            "description": "Token de autenticación del Webhook de Cinerama",
+            "schema": {
+              "type": "string",
+              "default": "cinerama-watson-secret-2026"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "intent": {
+                    "type": "string",
+                    "description": "Intención a ejecutar: recomendar_pelicula, buscar_por_genero, recomendar_por_plan, horarios_hoy, consultar_puntos, mi_ultimo_boleto, consultar_sedes, soporte_compra, saludo"
+                  },
+                  "mensaje": {
+                    "type": "string",
+                    "description": "Mensaje original del usuario en español"
+                  },
+                  "genero": {
+                    "type": "string",
+                    "description": "Género opcional (ej. Acción, Comedia, Terror, Animación, Ciencia Ficción, Drama)"
+                  },
+                  "plan": {
+                    "type": "string",
+                    "description": "Plan opcional (ninos, pareja, corta)"
+                  },
+                  "tituloPelicula": {
+                    "type": "string",
+                    "description": "Título opcional de película para filtrar horarios"
+                  },
+                  "userId": {
+                    "type": "integer",
+                    "description": "ID opcional del usuario registrado en Cinerama"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta estructurada con texto y tarjetas de películas, horarios o beneficios",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "exito": { "type": "boolean" },
+                    "intentDetectado": { "type": "string" },
+                    "respuestaTexto": { "type": "string" },
+                    "tarjetas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "titulo": { "type": "string" },
+                          "subtitulo": { "type": "string" },
+                          "descripcion": { "type": "string" },
+                          "textoBoton": { "type": "string" },
+                          "urlAccion": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
