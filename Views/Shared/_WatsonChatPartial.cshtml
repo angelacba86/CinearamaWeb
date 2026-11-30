@@ -5,12 +5,13 @@
     string orchestrationId = Configuration["WatsonSettings:OrchestrationId"] ?? "";
     string hostUrl = Configuration["WatsonSettings:HostUrl"] ?? "https://ap-south-1.dl.watson-orchestrate.ibm.com";
     string agentId = Configuration["WatsonSettings:AgentId"] ?? "";
+    string agentEnvironmentId = Configuration["WatsonSettings:AgentEnvironmentId"] ?? "";
     bool ibmConfigurado = useIbmCloud && !string.IsNullOrWhiteSpace(orchestrationId) && !string.IsNullOrWhiteSpace(agentId);
 }
 
 @if (ibmConfigurado)
 {
-    <!-- MODO 1: IBM WATSONX ORCHESTRATE EMBEDDED WEB CHAT (IBM CLOUD) -->
+    <!-- MODO 1: IBM WATSONX ORCHESTRATE EMBEDDED WEB CHAT (LIVE) -->
     <div id="root"></div>
     <script>
         window.wxOConfiguration = {
@@ -18,7 +19,8 @@
             hostURL: "@hostUrl",
             rootElementID: "root",
             chatOptions: {
-                agentId: "@agentId"
+                agentId: "@agentId",
+                agentEnvironmentId: "@agentEnvironmentId"
             }
         };
         setTimeout(function () {
