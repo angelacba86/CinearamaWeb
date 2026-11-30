@@ -2,41 +2,33 @@
 @using System.Security.Claims
 @{
     bool useIbmCloud = Configuration.GetValue<bool>("WatsonSettings:UseIBMCloud");
-    string integrationId = Configuration["WatsonSettings:IntegrationId"] ?? "";
-    string region = Configuration["WatsonSettings:Region"] ?? "us-south";
-    string serviceInstanceId = Configuration["WatsonSettings:ServiceInstanceId"] ?? "";
-    bool ibmConfigurado = useIbmCloud && !string.IsNullOrWhiteSpace(integrationId) && !string.IsNullOrWhiteSpace(serviceInstanceId);
-    string userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
-    string primerNombre = User.Identity?.Name?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "Invitado";
+    string orchestrationId = Configuration["WatsonSettings:OrchestrationId"] ?? "";
+    string hostUrl = Configuration["WatsonSettings:HostUrl"] ?? "https://ap-south-1.dl.watson-orchestrate.ibm.com";
+    string agentId = Configuration["WatsonSettings:AgentId"] ?? "";
+    bool ibmConfigurado = useIbmCloud && !string.IsNullOrWhiteSpace(orchestrationId) && !string.IsNullOrWhiteSpace(agentId);
 }
 
 @if (ibmConfigurado)
 {
-    <!-- MODO 1: IBM WATSON ASSISTANT WEB CHAT SDK v2 (IBM CLOUD) -->
+    <!-- MODO 1: IBM WATSONX ORCHESTRATE EMBEDDED WEB CHAT (IBM CLOUD) -->
+    <div id="root"></div>
     <script>
-        window.watsonAssistantChatOptions = {
-            integrationID: "@integrationId",
-            region: "@region",
-            serviceInstanceID: "@serviceInstanceId",
-            onLoad: async (instance) => {
-                instance.on({
-                    type: 'pre:send',
-                    handler: (event) => {
-                        event.data.context = event.data.context || {};
-                        event.data.context.skills = event.data.context.skills || {};
-                        event.data.context.skills['main skill'] = event.data.context.skills['main skill'] || { user_defined: {} };
-                        event.data.context.skills['main skill'].user_defined.user_id = "@userIdClaim";
-                        event.data.context.skills['main skill'].user_defined.user_name = "@primerNombre";
-                    }
-                });
-                await instance.render();
+        window.wxOConfiguration = {
+            orchestrationID: "@orchestrationId",
+            hostURL: "@hostUrl",
+            rootElementID: "root",
+            chatOptions: {
+                agentId: "@agentId"
             }
         };
         setTimeout(function () {
-            const t = document.createElement('script');
-            t.src = "https://web-chat.global.assistant.watson.appdomain.cloud/versions/latest/WatsonAssistantChatEntry.js";
-            document.head.appendChild(t);
-        });
+            const script = document.createElement('script');
+            script.src = `${window.wxOConfiguration.hostURL}/wxochat/wxoLoader.js?embed=true`;
+            script.addEventListener('load', function () {
+                wxoLoader.init();
+            });
+            document.head.appendChild(script);
+        }, 0);
     </script>
 }
 else
