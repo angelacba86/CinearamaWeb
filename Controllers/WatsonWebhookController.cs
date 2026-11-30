@@ -45,6 +45,24 @@ namespace CineramaWebApp.Controllers
             try
             {
                 var respuesta = await _recomendacionService.ProcesarConsultaAsync(request);
+
+                // Convertir rutas relativas a URLs absolutas reales para agentes externos (IBM watsonx Orchestrate)
+                var scheme = Request.Host.Host.EndsWith("azurewebsites.net", StringComparison.OrdinalIgnoreCase)
+                    ? "https"
+                    : (Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme);
+                var baseUrl = $"{scheme}://{Request.Host}";
+                foreach (var tarjeta in respuesta.Tarjetas)
+                {
+                    if (!string.IsNullOrWhiteSpace(tarjeta.UrlAccion) && tarjeta.UrlAccion.StartsWith("/"))
+                    {
+                        tarjeta.UrlAccion = baseUrl + tarjeta.UrlAccion;
+                    }
+                    if (!string.IsNullOrWhiteSpace(tarjeta.ImagenUrl) && tarjeta.ImagenUrl.StartsWith("/"))
+                    {
+                        tarjeta.ImagenUrl = baseUrl + tarjeta.ImagenUrl;
+                    }
+                }
+
                 return Ok(respuesta);
             }
             catch (Exception ex)
@@ -76,6 +94,24 @@ namespace CineramaWebApp.Controllers
             try
             {
                 var respuesta = await _recomendacionService.ProcesarConsultaAsync(request);
+
+                // Convertir rutas relativas a URLs absolutas reales para agentes externos (IBM watsonx Orchestrate)
+                var scheme = Request.Host.Host.EndsWith("azurewebsites.net", StringComparison.OrdinalIgnoreCase)
+                    ? "https"
+                    : (Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme);
+                var baseUrl = $"{scheme}://{Request.Host}";
+                foreach (var tarjeta in respuesta.Tarjetas)
+                {
+                    if (!string.IsNullOrWhiteSpace(tarjeta.UrlAccion) && tarjeta.UrlAccion.StartsWith("/"))
+                    {
+                        tarjeta.UrlAccion = baseUrl + tarjeta.UrlAccion;
+                    }
+                    if (!string.IsNullOrWhiteSpace(tarjeta.ImagenUrl) && tarjeta.ImagenUrl.StartsWith("/"))
+                    {
+                        tarjeta.ImagenUrl = baseUrl + tarjeta.ImagenUrl;
+                    }
+                }
+
                 return Ok(respuesta);
             }
             catch (Exception ex)
