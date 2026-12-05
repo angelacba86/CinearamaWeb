@@ -5,6 +5,7 @@ namespace CineramaWebApp.Repositories
     public interface IRecomendacionRepository
     {
         Task<PerfilCinefiloDTO?> ObtenerPerfilCinefiloAsync(int idUsuario);
+        Task<int?> ObtenerIdUsuarioPorEmailAsync(string email);
         Task<IEnumerable<PeliculaRecomendadaDTO>> RecomendarPeliculasAsync(
             int? idUsuario = null,
             int? idCine = null,

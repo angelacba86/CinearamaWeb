@@ -59,6 +59,7 @@ namespace CineramaWebApp.Models.DTOs
         public string? Intent { get; set; }
         public string? Mensaje { get; set; }
         public int? UserId { get; set; }
+        public string? Email { get; set; }
         public int? CineId { get; set; }
         public string? Genero { get; set; }
         public string? TituloPelicula { get; set; }

@@ -7,6 +7,9 @@
     string agentId = Configuration["WatsonSettings:AgentId"] ?? "";
     string agentEnvironmentId = Configuration["WatsonSettings:AgentEnvironmentId"] ?? "";
     bool ibmConfigurado = useIbmCloud && !string.IsNullOrWhiteSpace(orchestrationId) && !string.IsNullOrWhiteSpace(agentId);
+    string userIdSesion = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+    string emailSesion = User.FindFirst(ClaimTypes.Email)?.Value ?? "";
+    string nombreSesion = User.Identity?.Name?.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
 }
 
 @if (ibmConfigurado)
@@ -14,6 +17,10 @@
     <!-- MODO 1: IBM WATSONX ORCHESTRATE EMBEDDED WEB CHAT (LIVE) -->
     <div id="root"></div>
     <script>
+        const CINE_USER_ID = "@userIdSesion";
+        const CINE_USER_EMAIL = "@emailSesion";
+        const CINE_USER_NAME = "@nombreSesion";
+
         window.wxOConfiguration = {
             orchestrationID: "@orchestrationId",
             hostURL: "@hostUrl",
@@ -29,15 +36,41 @@
                 agentEnvironmentId: "@agentEnvironmentId",
                 onLoad: function (instance) {
                     if (instance && typeof instance.updateWelcomeScreen === "function") {
+                        const saludo = CINE_USER_NAME ? `¡Hola ${CINE_USER_NAME}! Soy CineramaBot` : "¡Hola! Soy CineramaBot";
                         instance.updateWelcomeScreen({
-                            welcomeMessage: "¡Hola! Soy CineramaBot",
+                            welcomeMessage: saludo,
                             description: "Tu asistente inteligente de CINERAMA Perú. Pregúntame qué ver hoy, horarios con asientos libres o tus Puntos Cinerama.",
                             showTimestamp: false,
                             starterPrompts: [
-                                { id: "cine-1", title: "Recomiéndame una película", prompt: "Recomiéndame una película para ver hoy" },
+                                { id: "cine-1", title: "Recomiéndame una película", prompt: "Recomiéndame una película para ver hoy según mis gustos" },
                                 { id: "cine-2", title: "Horarios y asientos libres", prompt: "¿Qué horarios disponibles hay hoy?" },
-                                { id: "cine-3", title: "Puntos Cinerama y canjes", prompt: "¿Cómo funcionan y cómo canjeo mis Puntos Cinerama?" }
+                                { id: "cine-3", title: "Puntos Cinerama y canjes", prompt: "¿Cuántos Puntos Cinerama tengo y cómo puedo canjearlos?" }
                             ]
+                        });
+                    }
+
+                    // Inyectar contexto de usuario autenticado (userId y email) en cada envío a IBM
+                    if (CINE_USER_ID && instance && typeof instance.on === "function") {
+                        instance.on({
+                            type: "pre:send",
+                            handler: function (event) {
+                                try {
+                                    const msg = event?.message || event?.data;
+                                    if (msg) {
+                                        msg.context = msg.context || {};
+                                        msg.context.user_defined = Object.assign({}, msg.context.user_defined, {
+                                            userId: parseInt(CINE_USER_ID, 10),
+                                            email: CINE_USER_EMAIL,
+                                            nombre: CINE_USER_NAME
+                                        });
+                                        if (msg.content && typeof msg.content === "string" && !msg.content.includes("[userId:")) {
+                                            msg.content = `${msg.content}\n[Contexto interno de sesión: userId=${CINE_USER_ID}, email=${CINE_USER_EMAIL}]`;
+                                        }
+                                    }
+                                } catch (e) {
+                                    console.warn("No se pudo adjuntar contexto de usuario al chat:", e);
+                                }
+                            }
                         });
                     }
                 }

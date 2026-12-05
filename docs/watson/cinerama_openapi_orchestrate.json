@@ -58,7 +58,11 @@
                   },
                   "userId": {
                     "type": "integer",
-                    "description": "ID opcional del usuario registrado en Cinerama"
+                    "description": "ID opcional del usuario registrado en Cinerama (tomarlo del contexto de sesión si existe)"
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "Correo electrónico opcional del usuario registrado para consultar sus preferencias, puntos o boletos"
                   }
                 }
               }

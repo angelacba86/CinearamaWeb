@@ -65,6 +65,12 @@ namespace CineramaWebApp.Services
                     ? request.Action.Trim().ToLowerInvariant()
                     : DetectarIntencionLocal(request.Mensaje));
 
+            // Resolver userId automáticamente por Email si el agente envió correo
+            if ((!request.UserId.HasValue || request.UserId.Value <= 0) && !string.IsNullOrWhiteSpace(request.Email))
+            {
+                request.UserId = await _recomendacionRepository.ObtenerIdUsuarioPorEmailAsync(request.Email);
+            }
+
             PerfilCinefiloDTO? perfil = null;
             if (request.UserId.HasValue && request.UserId.Value > 0)
             {

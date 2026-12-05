@@ -23,6 +23,14 @@ namespace CineramaWebApp.Repositories
                 commandType: CommandType.StoredProcedure);
         }
 
+        public async Task<int?> ObtenerIdUsuarioPorEmailAsync(string email)
+        {
+            using var connection = new SqlConnection(_connectionString);
+            return await connection.QueryFirstOrDefaultAsync<int?>(
+                "SELECT idUsuario FROM Usuario WHERE LOWER(email) = LOWER(@email)",
+                new { email = email.Trim() });
+        }
+
         public async Task<IEnumerable<PeliculaRecomendadaDTO>> RecomendarPeliculasAsync(
             int? idUsuario = null,
             int? idCine = null,
