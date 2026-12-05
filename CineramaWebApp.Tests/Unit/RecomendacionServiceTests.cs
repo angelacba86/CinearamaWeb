@@ -222,5 +222,68 @@ namespace CineramaWebApp.Tests.Unit
             Assert.Equal("La Caja del Demonio", resp.Tarjetas[0].Titulo);
             _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(4, null, null, null, null), Times.Once);
         }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_ConSoloDosCoincidencias_NoDebeRellenarConOtrosGeneros()
+        {
+            _recRepoMock.Setup(r => r.ObtenerPerfilCinefiloAsync(7))
+                .ReturnsAsync(new PerfilCinefiloDTO
+                {
+                    IdUsuario = 7,
+                    PrimerNombre = "Angela",
+                    GenerosPreferidos = "Drama, Suspenso, Terror",
+                    SedeHabitual = 1
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(7, 1, null, null, null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>
+                {
+                    new()
+                    {
+                        IdPelicula = 8,
+                        Titulo = "La Caja del Demonio",
+                        Genero = "Terror",
+                        DuracionMinutos = 105,
+                        Clasificacion = "14+",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(18),
+                        NombreCine = "CINERAMA PACIFICO"
+                    },
+                    new()
+                    {
+                        IdPelicula = 6,
+                        Titulo = "Dune: Parte Dos",
+                        Genero = "Ciencia Ficción / Drama",
+                        DuracionMinutos = 166,
+                        Clasificacion = "14+",
+                        PrecioMinimo = 25.00m,
+                        ProximoHorario = DateTime.Today.AddHours(19),
+                        NombreCine = "CINERAMA PACIFICO"
+                    },
+                    new()
+                    {
+                        IdPelicula = 4,
+                        Titulo = "Moana 2",
+                        Genero = "Animación / Aventura",
+                        DuracionMinutos = 100,
+                        Clasificacion = "Apta",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(17),
+                        NombreCine = "CINERAMA PACIFICO"
+                    }
+                });
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_pelicula",
+                UserId = 7
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Equal(2, resp.Tarjetas.Count);
+            Assert.DoesNotContain(resp.Tarjetas, t => t.Titulo == "Moana 2");
+            Assert.Contains(resp.Tarjetas, t => t.Titulo == "La Caja del Demonio");
+            Assert.Contains(resp.Tarjetas, t => t.Titulo == "Dune: Parte Dos");
+        }
     }
 }

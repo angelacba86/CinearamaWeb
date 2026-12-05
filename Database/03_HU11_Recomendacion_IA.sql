@@ -116,6 +116,7 @@ BEGIN
                 + CASE WHEN pv.idPelicula IS NULL THEN 1 ELSE -5 END
             ) AS PuntajeAfinidad,
             CASE WHEN pv.idPelicula IS NOT NULL THEN 1 ELSE 0 END AS YaVista,
+            CASE WHEN EXISTS (SELECT 1 FROM GenerosPreferidos gp WHERE p.genero LIKE '%' + gp.genero + '%') THEN 1 ELSE 0 END AS CoincidePreferido,
             MIN(f.horario) AS ProximoHorario,
             MIN(f.precioUnitario) AS PrecioMinimo
         FROM Pelicula p
@@ -161,6 +162,11 @@ BEGIN
             ORDER BY f2.horario ASC
         ) AS NombreCine
     FROM Candidatas c
+    WHERE
+        @idUsuario IS NULL
+        OR (@generoFiltro IS NOT NULL AND @generoFiltro <> '')
+        OR NOT EXISTS (SELECT 1 FROM GenerosPreferidos)
+        OR c.CoincidePreferido = 1
     ORDER BY c.YaVista ASC, c.PuntajeAfinidad DESC, c.ProximoHorario ASC;
 END;
 GO

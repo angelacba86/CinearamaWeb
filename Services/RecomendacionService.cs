@@ -138,20 +138,79 @@ namespace CineramaWebApp.Services
         {
             // Evitar que valores genéricos enviados por el LLM (ej. "favoritos", "todos") bloqueen el filtro SQL
             string? generoFiltro = LimpiarGeneroFiltro(request.Genero);
+            int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            var generosFavoritos = ExtraerListaGeneros(perfil?.GenerosPreferidos);
+            bool sinCoincidenciasFavoritos = false;
 
             var recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
                 idUsuario: request.UserId,
-                idCine: request.CineId ?? perfil?.SedeHabitual,
+                idCine: idCine,
                 generoFiltro: generoFiltro)).ToList();
 
-            // Si la sede habitual o el filtro de género no arrojaron resultados, mantener SIEMPRE idUsuario para respetar sus géneros favoritos
+            // Si la sede habitual no arrojó resultados, reintentar en todas las sedes conservando idUsuario
             if (!recomendaciones.Any() && request.UserId.HasValue && request.UserId.Value > 0)
             {
                 recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
-                    idUsuario: request.UserId)).ToList();
+                    idUsuario: request.UserId,
+                    generoFiltro: generoFiltro)).ToList();
             }
 
-            if (!recomendaciones.Any())
+            // Si el usuario tiene géneros favoritos y no pidió otro género explícito,
+            // devolver SOLO películas que coincidan con sus géneros favoritos (sin rellenar hasta 3 con otros géneros)
+            if (string.IsNullOrWhiteSpace(generoFiltro) && generosFavoritos.Any())
+            {
+                var coincidentes = recomendaciones
+                    .Where(p => CoincideConGeneros(p.Genero, generosFavoritos))
+                    .ToList();
+
+                // Si el TOP 3 inicial no trajo coincidencias (ej. por historial previo), buscar explícitamente por cada género favorito
+                if (!coincidentes.Any())
+                {
+                    var porGenero = new List<PeliculaRecomendadaDTO>();
+                    foreach (var fav in generosFavoritos)
+                    {
+                        var halladas = await _recomendacionRepository.RecomendarPeliculasAsync(
+                            idUsuario: request.UserId,
+                            idCine: idCine,
+                            generoFiltro: fav);
+                        porGenero.AddRange(halladas);
+                    }
+
+                    // Si en su sede habitual no hay funciones de esos géneros, buscar en cualquier sede
+                    if (!porGenero.Any() && idCine.HasValue)
+                    {
+                        foreach (var fav in generosFavoritos)
+                        {
+                            var halladas = await _recomendacionRepository.RecomendarPeliculasAsync(
+                                idUsuario: request.UserId,
+                                generoFiltro: fav);
+                            porGenero.AddRange(halladas);
+                        }
+                    }
+
+                    coincidentes = porGenero
+                        .GroupBy(p => p.IdPelicula)
+                        .Select(g => g.First())
+                        .OrderByDescending(p => p.PuntajeAfinidad)
+                        .ThenBy(p => p.ProximoHorario)
+                        .Take(3)
+                        .ToList();
+                }
+
+                if (coincidentes.Any())
+                {
+                    recomendaciones = coincidentes;
+                }
+                else
+                {
+                    sinCoincidenciasFavoritos = true;
+                    if (!recomendaciones.Any())
+                    {
+                        recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync()).ToList();
+                    }
+                }
+            }
+            else if (!recomendaciones.Any())
             {
                 recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync()).ToList();
             }
@@ -166,12 +225,16 @@ namespace CineramaWebApp.Services
                 contextoPerfil = $" basándome en tu historial de compras ({perfil.GenerosComprados})";
             }
 
+            string textoRespuesta = !recomendaciones.Any()
+                ? $"{saludoNombre}, por ahora no encontré funciones activas, pero puedes explorar toda nuestra cartelera."
+                : sinCoincidenciasFavoritos
+                    ? $"{saludoNombre}, por el momento no tenemos funciones activas de tus géneros favoritos ({perfil?.GenerosPreferidos}), pero estas son otras opciones destacadas en cartelera:"
+                    : $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{contextoPerfil}:";
+
             var respuesta = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "recomendar_pelicula",
-                RespuestaTexto = recomendaciones.Any()
-                    ? $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{contextoPerfil}:"
-                    : $"{saludoNombre}, por ahora no encontré funciones activas, pero puedes explorar toda nuestra cartelera.",
+                RespuestaTexto = textoRespuesta,
                 SugerenciasRapidas = new List<string> { "Horarios disponibles hoy", "Mis puntos", "Plan en familia", "Mi último boleto" }
             };
 
@@ -490,6 +553,24 @@ namespace CineramaWebApp.Services
                     "Mi último boleto"
                 }
             };
+        }
+
+        private static List<string> ExtraerListaGeneros(string? generosTexto)
+        {
+            if (string.IsNullOrWhiteSpace(generosTexto)) return new List<string>();
+            return generosTexto
+                .Split(new[] { ',', '/' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(g => g.Trim())
+                .Where(g => !string.IsNullOrWhiteSpace(g))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static bool CoincideConGeneros(string? generoPelicula, List<string> generosFavoritos)
+        {
+            if (string.IsNullOrWhiteSpace(generoPelicula) || !generosFavoritos.Any()) return false;
+            var peliculaNorm = Normalizar(generoPelicula);
+            return generosFavoritos.Any(fav => peliculaNorm.Contains(Normalizar(fav)));
         }
 
         private static string? LimpiarGeneroFiltro(string? genero)
