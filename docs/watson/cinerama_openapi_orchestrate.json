@@ -88,8 +88,8 @@
                           "titulo": { "type": "string" },
                           "subtitulo": { "type": "string" },
                           "descripcion": { "type": "string" },
-                          "textoBoton": { "type": "string" },
-                          "urlAccion": { "type": "string" }
+                          "textoBoton": { "type": "string", "description": "Texto sugerido para el enlace o botón (ej. Descargar PDF + QR)" },
+                          "urlAccion": { "type": "string", "description": "URL absoluta HTTPS lista para abrir o descargar (enlace directo al PDF del boleto o detalle de película). Incluir siempre como enlace clickeable al responder al usuario." }
                         }
                       }
                     }

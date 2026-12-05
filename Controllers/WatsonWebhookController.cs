@@ -51,6 +51,7 @@ namespace CineramaWebApp.Controllers
                     ? "https"
                     : (Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme);
                 var baseUrl = $"{scheme}://{Request.Host}";
+                var enlacesPdfMarkdown = new List<string>();
                 foreach (var tarjeta in respuesta.Tarjetas)
                 {
                     if (!string.IsNullOrWhiteSpace(tarjeta.UrlAccion) && tarjeta.UrlAccion.StartsWith("/"))
@@ -61,6 +62,23 @@ namespace CineramaWebApp.Controllers
                     {
                         tarjeta.ImagenUrl = baseUrl + tarjeta.ImagenUrl;
                     }
+
+                    // Para boletos PDF, incluir el enlace absoluto en Descripcion y en RespuestaTexto
+                    // para que agentes LLM (IBM watsonx Orchestrate) siempre muestren el link clickeable
+                    if (!string.IsNullOrWhiteSpace(tarjeta.UrlAccion)
+                        && tarjeta.UrlAccion.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
+                    {
+                        tarjeta.Descripcion = string.IsNullOrWhiteSpace(tarjeta.Descripcion)
+                            ? $"Descargar PDF: {tarjeta.UrlAccion}"
+                            : $"{tarjeta.Descripcion} · Descargar PDF: {tarjeta.UrlAccion}";
+
+                        enlacesPdfMarkdown.Add($"- **{tarjeta.Titulo}** ({tarjeta.Subtitulo}) — [{tarjeta.TextoBoton}]({tarjeta.UrlAccion})");
+                    }
+                }
+
+                if (enlacesPdfMarkdown.Count > 0)
+                {
+                    respuesta.RespuestaTexto = $"{respuesta.RespuestaTexto}\n\n{string.Join("\n", enlacesPdfMarkdown)}";
                 }
 
                 return Ok(respuesta);
@@ -95,7 +113,7 @@ namespace CineramaWebApp.Controllers
             {
                 var respuesta = await _recomendacionService.ProcesarConsultaAsync(request);
 
-                // Convertir rutas relativas a URLs absolutas reales para agentes externos (IBM watsonx Orchestrate)
+                // Convertir rutas relativas a URLs absolutas
                 var scheme = Request.Host.Host.EndsWith("azurewebsites.net", StringComparison.OrdinalIgnoreCase)
                     ? "https"
                     : (Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme);
