@@ -18,9 +18,29 @@
             orchestrationID: "@orchestrationId",
             hostURL: "@hostUrl",
             rootElementID: "root",
+            showLauncher: true,
+            style: {
+                headerColor: "#c82333",
+                primaryColor: "#c82333",
+                userMessageBackgroundColor: "#c82333"
+            },
             chatOptions: {
                 agentId: "@agentId",
-                agentEnvironmentId: "@agentEnvironmentId"
+                agentEnvironmentId: "@agentEnvironmentId",
+                onLoad: function (instance) {
+                    if (instance && typeof instance.updateWelcomeScreen === "function") {
+                        instance.updateWelcomeScreen({
+                            welcomeMessage: "¡Hola! Soy CineramaBot",
+                            description: "Tu asistente inteligente de CINERAMA Perú. Pregúntame qué ver hoy, horarios con asientos libres o tus Puntos Cinerama.",
+                            showTimestamp: false,
+                            starterPrompts: [
+                                { id: "cine-1", title: "Recomiéndame una película", prompt: "Recomiéndame una película para ver hoy" },
+                                { id: "cine-2", title: "Horarios y asientos libres", prompt: "¿Qué horarios disponibles hay hoy?" },
+                                { id: "cine-3", title: "Puntos Cinerama y canjes", prompt: "¿Cómo funcionan y cómo canjeo mis Puntos Cinerama?" }
+                            ]
+                        });
+                    }
+                }
             }
         };
         setTimeout(function () {
