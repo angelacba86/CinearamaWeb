@@ -137,5 +137,90 @@ namespace CineramaWebApp.Tests.Unit
             Assert.Equal("/boletos/ticket_16.pdf", resp.Tarjetas[0].UrlAccion);
             Assert.Equal("/boletos/ticket_17.pdf", resp.Tarjetas[1].UrlAccion);
         }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_ConContextoEnMensaje_DebeExtraerUserIdYUsarGenerosFavoritos()
+        {
+            _recRepoMock.Setup(r => r.ObtenerPerfilCinefiloAsync(4))
+                .ReturnsAsync(new PerfilCinefiloDTO
+                {
+                    IdUsuario = 4,
+                    PrimerNombre = "Angela",
+                    GenerosPreferidos = "Acción, Suspenso, Terror",
+                    SedeHabitual = 1
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(4, 1, null, null, null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>
+                {
+                    new()
+                    {
+                        IdPelicula = 8,
+                        Titulo = "La Caja del Demonio",
+                        Genero = "Terror",
+                        DuracionMinutos = 105,
+                        Clasificacion = "14+",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(19),
+                        NombreCine = "CINERAMA PACIFICO"
+                    }
+                });
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_pelicula",
+                Mensaje = "Recomiéndame una película\n[Contexto interno de sesión: userId=4, email=angelaba18@gmail.com]",
+                Genero = "favoritos"
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Contains("Hola Angela", resp.RespuestaTexto);
+            Assert.Contains("Acción, Suspenso, Terror", resp.RespuestaTexto);
+            Assert.Single(resp.Tarjetas);
+            Assert.Equal("La Caja del Demonio", resp.Tarjetas[0].Titulo);
+        }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_FallbackSinFuncionesEnSede_DebeConservarIdUsuario()
+        {
+            _recRepoMock.Setup(r => r.ObtenerPerfilCinefiloAsync(4))
+                .ReturnsAsync(new PerfilCinefiloDTO
+                {
+                    IdUsuario = 4,
+                    PrimerNombre = "Angela",
+                    GenerosPreferidos = "Terror, Suspenso",
+                    SedeHabitual = 99
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(4, 99, null, null, null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>());
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(4, null, null, null, null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>
+                {
+                    new()
+                    {
+                        IdPelicula = 8,
+                        Titulo = "La Caja del Demonio",
+                        Genero = "Terror",
+                        DuracionMinutos = 105,
+                        Clasificacion = "14+",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(20),
+                        NombreCine = "CINERAMA MINKA"
+                    }
+                });
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_pelicula",
+                UserId = 4
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Single(resp.Tarjetas);
+            Assert.Equal("La Caja del Demonio", resp.Tarjetas[0].Titulo);
+            _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(4, null, null, null, null), Times.Once);
+        }
     }
 }

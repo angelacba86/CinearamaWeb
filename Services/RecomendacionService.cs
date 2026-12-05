@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using CineramaWebApp.Models.DTOs;
 using CineramaWebApp.Repositories;
 
@@ -65,6 +66,25 @@ namespace CineramaWebApp.Services
                     ? request.Action.Trim().ToLowerInvariant()
                     : DetectarIntencionLocal(request.Mensaje));
 
+            // Extraer userId o email del mensaje si vinieron incrustados en el contexto de sesión
+            if ((!request.UserId.HasValue || request.UserId.Value <= 0) && !string.IsNullOrWhiteSpace(request.Mensaje))
+            {
+                var matchUserId = Regex.Match(request.Mensaje, @"userId\s*=\s*(\d+)", RegexOptions.IgnoreCase);
+                if (matchUserId.Success && int.TryParse(matchUserId.Groups[1].Value, out int parsedUserId) && parsedUserId > 0)
+                {
+                    request.UserId = parsedUserId;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(request.Email) && !string.IsNullOrWhiteSpace(request.Mensaje))
+            {
+                var matchEmail = Regex.Match(request.Mensaje, @"email\s*=\s*([^\s,\]]+@[^\s,\]]+)", RegexOptions.IgnoreCase);
+                if (matchEmail.Success)
+                {
+                    request.Email = matchEmail.Groups[1].Value.Trim();
+                }
+            }
+
             // Resolver userId automáticamente por Email si el agente envió correo
             if ((!request.UserId.HasValue || request.UserId.Value <= 0) && !string.IsNullOrWhiteSpace(request.Email))
             {
@@ -116,10 +136,20 @@ namespace CineramaWebApp.Services
             PerfilCinefiloDTO? perfil,
             string saludoNombre)
         {
+            // Evitar que valores genéricos enviados por el LLM (ej. "favoritos", "todos") bloqueen el filtro SQL
+            string? generoFiltro = LimpiarGeneroFiltro(request.Genero);
+
             var recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
                 idUsuario: request.UserId,
                 idCine: request.CineId ?? perfil?.SedeHabitual,
-                generoFiltro: request.Genero)).ToList();
+                generoFiltro: generoFiltro)).ToList();
+
+            // Si la sede habitual o el filtro de género no arrojaron resultados, mantener SIEMPRE idUsuario para respetar sus géneros favoritos
+            if (!recomendaciones.Any() && request.UserId.HasValue && request.UserId.Value > 0)
+            {
+                recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
+                    idUsuario: request.UserId)).ToList();
+            }
 
             if (!recomendaciones.Any())
             {
@@ -460,6 +490,15 @@ namespace CineramaWebApp.Services
                     "Mi último boleto"
                 }
             };
+        }
+
+        private static string? LimpiarGeneroFiltro(string? genero)
+        {
+            if (string.IsNullOrWhiteSpace(genero)) return null;
+            var norm = Normalizar(genero);
+            if (ContieneAlguno(norm, "todos", "cualquier", "favorito", "gusto", "preferid", "ningun", "general"))
+                return null;
+            return genero.Trim();
         }
 
         private static string? ExtraerGenero(string textoNormalizado)

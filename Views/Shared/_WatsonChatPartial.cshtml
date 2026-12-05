@@ -49,29 +49,50 @@
                         });
                     }
 
-                    // Inyectar contexto de usuario autenticado (userId y email) en cada envío a IBM
+                    // Inyectar contexto de usuario autenticado (userId y email) en cada envío a IBM watsonx Orchestrate
                     if (CINE_USER_ID && instance && typeof instance.on === "function") {
-                        instance.on({
-                            type: "pre:send",
-                            handler: function (event) {
-                                try {
-                                    const msg = event?.message || event?.data;
-                                    if (msg) {
-                                        msg.context = msg.context || {};
-                                        msg.context.user_defined = Object.assign({}, msg.context.user_defined, {
-                                            userId: parseInt(CINE_USER_ID, 10),
-                                            email: CINE_USER_EMAIL,
-                                            nombre: CINE_USER_NAME
-                                        });
-                                        if (msg.content && typeof msg.content === "string" && !msg.content.includes("[userId:")) {
-                                            msg.content = `${msg.content}\n[Contexto interno de sesión: userId=${CINE_USER_ID}, email=${CINE_USER_EMAIL}]`;
-                                        }
-                                    }
-                                } catch (e) {
-                                    console.warn("No se pudo adjuntar contexto de usuario al chat:", e);
+                        const preSendHandler = function (event) {
+                            try {
+                                const ctxObj = {
+                                    userId: parseInt(CINE_USER_ID, 10),
+                                    email: CINE_USER_EMAIL,
+                                    nombre: CINE_USER_NAME
+                                };
+
+                                if (event?.message) {
+                                    event.message.context = Object.assign({}, event.message.context, ctxObj, {
+                                        user_defined: Object.assign({}, event.message.context?.user_defined, ctxObj)
+                                    });
+                                } else if (event) {
+                                    event.context = Object.assign({}, event.context, ctxObj);
                                 }
+
+                                const sufijoContexto = `\n[Contexto interno de sesión: userId=${CINE_USER_ID}, email=${CINE_USER_EMAIL}]`;
+
+                                // Ruta oficial de IBM watsonx Orchestrate: event.message.message.content
+                                if (event?.message?.message && typeof event.message.message.content === "string") {
+                                    const textoOriginal = event.message.message.content;
+                                    if (!textoOriginal.includes("Contexto interno de sesión:")) {
+                                        event.message.message.content = textoOriginal + sufijoContexto;
+                                    }
+                                } else if (event?.message && typeof event.message.content === "string") {
+                                    const textoOriginal = event.message.content;
+                                    if (!textoOriginal.includes("Contexto interno de sesión:")) {
+                                        event.message.content = textoOriginal + sufijoContexto;
+                                    }
+                                } else if (event?.data?.input && typeof event.data.input.text === "string") {
+                                    const textoOriginal = event.data.input.text;
+                                    if (!textoOriginal.includes("Contexto interno de sesión:")) {
+                                        event.data.input.text = textoOriginal + sufijoContexto;
+                                    }
+                                }
+                            } catch (e) {
+                                console.warn("No se pudo adjuntar contexto de usuario al chat:", e);
                             }
-                        });
+                        };
+
+                        // Firma oficial de wxoLoader (IBM watsonx Orchestrate): instance.on('pre:send', handler)
+                        instance.on("pre:send", preSendHandler);
                     }
                 }
             }

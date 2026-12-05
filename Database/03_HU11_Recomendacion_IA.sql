@@ -54,9 +54,10 @@ GO
 
 -- ----------------------------------------------------------------------------
 -- 2. MOTOR DE SCORING DE RECOMENDACIÓN DE PELÍCULAS (TOP 3)
---    Peso 3: Género coincide con historial de compras del usuario
---    Peso 2: Género coincide con preferencias cinéfilas declaradas (HU08)
+--    Peso 5: Género coincide con preferencias cinéfilas declaradas (HU08 - prioridad principal)
+--    Peso 2..4: Género coincide con historial de compras del usuario (tope 4 para no opacar favoritos)
 --    Peso 5: Coincidencia directa con género solicitado explícitamente
+--    Soporta géneros compuestos ("Acción / Ciencia Ficción") mediante STRING_SPLIT
 --    Excluye películas que el usuario ya compró (cuando existen otras opciones)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE sp_RecomendarPeliculasPorHistorial
@@ -76,18 +77,28 @@ BEGIN
         WHERE @idUsuario IS NOT NULL AND v.idUsuario = @idUsuario
     ),
     GenerosHistorial AS (
-        SELECT p.genero, COUNT(*) * 3 AS PesoHistorial
+        SELECT
+            LTRIM(RTRIM(sp.value)) AS genero,
+            CASE WHEN COUNT(*) * 2 > 4 THEN 4 ELSE COUNT(*) * 2 END AS PesoHistorial
         FROM Venta v
         INNER JOIN Funcion f ON v.idFuncion = f.idFuncion
         INNER JOIN Pelicula p ON f.idPelicula = p.idPelicula
-        WHERE @idUsuario IS NOT NULL AND v.idUsuario = @idUsuario
-        GROUP BY p.genero
+        CROSS APPLY STRING_SPLIT(p.genero, '/') sp
+        WHERE @idUsuario IS NOT NULL
+          AND v.idUsuario = @idUsuario
+          AND LTRIM(RTRIM(sp.value)) <> ''
+        GROUP BY LTRIM(RTRIM(sp.value))
     ),
     GenerosPreferidos AS (
-        SELECT g.nombreGenero AS genero, 2 AS PesoPreferencia
+        SELECT DISTINCT
+            LTRIM(RTRIM(sp.value)) AS genero,
+            5 AS PesoPreferencia
         FROM PreferenciaUsuario pu
         INNER JOIN Genero g ON pu.idGenero = g.idGenero
-        WHERE @idUsuario IS NOT NULL AND pu.idUsuario = @idUsuario
+        CROSS APPLY STRING_SPLIT(g.nombreGenero, '/') sp
+        WHERE @idUsuario IS NOT NULL
+          AND pu.idUsuario = @idUsuario
+          AND LTRIM(RTRIM(sp.value)) <> ''
     ),
     Candidatas AS (
         SELECT
@@ -99,7 +110,7 @@ BEGIN
             p.sinopsis AS Sinopsis,
             p.posterUrl AS PosterUrl,
             (
-                ISNULL((SELECT TOP 1 gh.PesoHistorial FROM GenerosHistorial gh WHERE p.genero LIKE '%' + gh.genero + '%'), 0)
+                ISNULL((SELECT MAX(gh.PesoHistorial) FROM GenerosHistorial gh WHERE p.genero LIKE '%' + gh.genero + '%'), 0)
                 + ISNULL((SELECT SUM(gp.PesoPreferencia) FROM GenerosPreferidos gp WHERE p.genero LIKE '%' + gp.genero + '%'), 0)
                 + CASE WHEN @generoFiltro IS NOT NULL AND @generoFiltro <> '' AND p.genero LIKE '%' + @generoFiltro + '%' THEN 5 ELSE 0 END
                 + CASE WHEN pv.idPelicula IS NULL THEN 1 ELSE -5 END
