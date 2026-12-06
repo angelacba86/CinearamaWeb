@@ -51,7 +51,6 @@ namespace CineramaWebApp.Controllers
                     ? "https"
                     : (Request.Headers["X-Forwarded-Proto"].FirstOrDefault() ?? Request.Scheme);
                 var baseUrl = $"{scheme}://{Request.Host}";
-                var enlacesPdfMarkdown = new List<string>();
                 foreach (var tarjeta in respuesta.Tarjetas)
                 {
                     if (!string.IsNullOrWhiteSpace(tarjeta.UrlAccion) && tarjeta.UrlAccion.StartsWith("/"))
@@ -62,23 +61,25 @@ namespace CineramaWebApp.Controllers
                     {
                         tarjeta.ImagenUrl = baseUrl + tarjeta.ImagenUrl;
                     }
+                    if (!string.IsNullOrWhiteSpace(tarjeta.ImagenUrl))
+                    {
+                        tarjeta.ImagenUrl = OptimizarPosterCloudinary(tarjeta.ImagenUrl);
+                    }
 
-                    // Para boletos PDF, incluir el enlace absoluto en Descripcion y en RespuestaTexto
-                    // para que agentes LLM (IBM watsonx Orchestrate) siempre muestren el link clickeable
+                    // Para boletos PDF, mantener el enlace directo también en Descripcion
                     if (!string.IsNullOrWhiteSpace(tarjeta.UrlAccion)
                         && tarjeta.UrlAccion.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
                     {
                         tarjeta.Descripcion = string.IsNullOrWhiteSpace(tarjeta.Descripcion)
                             ? $"Descargar PDF: {tarjeta.UrlAccion}"
                             : $"{tarjeta.Descripcion} · Descargar PDF: {tarjeta.UrlAccion}";
-
-                        enlacesPdfMarkdown.Add($"- **{tarjeta.Titulo}** ({tarjeta.Subtitulo}) — [{tarjeta.TextoBoton}]({tarjeta.UrlAccion})");
                     }
                 }
 
-                if (enlacesPdfMarkdown.Count > 0)
+                // Maquetar tarjetas en bloques verticales Markdown (sin tablas) para visualización amigable en chat angosto
+                if (respuesta.Tarjetas.Count > 0)
                 {
-                    respuesta.RespuestaTexto = $"{respuesta.RespuestaTexto}\n\n{string.Join("\n", enlacesPdfMarkdown)}";
+                    respuesta.RespuestaTexto = FormatearBloquesVerticalesMarkdown(respuesta);
                 }
 
                 return Ok(respuesta);
@@ -141,6 +142,103 @@ namespace CineramaWebApp.Controllers
                     RespuestaTexto = "Tuve un pequeño inconveniente para responderte. Inténtalo nuevamente."
                 });
             }
+        }
+
+        private static string OptimizarPosterCloudinary(string url)
+        {
+            const string marcador = "/image/upload/";
+            if (url.Contains("res.cloudinary.com", StringComparison.OrdinalIgnoreCase)
+                && url.Contains(marcador, StringComparison.OrdinalIgnoreCase)
+                && !url.Contains("/image/upload/w_", StringComparison.OrdinalIgnoreCase))
+            {
+                int idx = url.IndexOf(marcador, StringComparison.OrdinalIgnoreCase) + marcador.Length;
+                return url.Insert(idx, "w_200,c_limit,q_auto,f_auto/");
+            }
+            return url;
+        }
+
+        private static string FormatearBloquesVerticalesMarkdown(WatsonWebhookResponseDTO respuesta)
+        {
+            var bloques = new List<string>();
+            var intent = (respuesta.IntentDetectado ?? string.Empty).ToLowerInvariant();
+
+            foreach (var t in respuesta.Tarjetas)
+            {
+                var lineas = new List<string>();
+
+                if (intent is "recomendar_pelicula" or "buscar_por_genero" or "recomendar_por_plan")
+                {
+                    if (!string.IsNullOrWhiteSpace(t.ImagenUrl))
+                        lineas.Add($"![{t.Titulo}]({t.ImagenUrl})");
+
+                    lineas.Add($"**{t.Titulo}**");
+
+                    if (!string.IsNullOrWhiteSpace(t.Subtitulo))
+                        lineas.Add(t.Subtitulo);
+
+                    if (!string.IsNullOrWhiteSpace(t.Descripcion))
+                        lineas.Add($"🕒 {t.Descripcion}");
+
+                    if (!string.IsNullOrWhiteSpace(t.UrlAccion))
+                        lineas.Add($"👉 [{t.TextoBoton}]({t.UrlAccion})");
+                }
+                else if (intent == "mi_ultimo_boleto")
+                {
+                    lineas.Add($"🎟️ **{t.Titulo}**");
+
+                    if (!string.IsNullOrWhiteSpace(t.Subtitulo))
+                        lineas.Add($"📍 {t.Subtitulo}");
+
+                    if (!string.IsNullOrWhiteSpace(t.Descripcion))
+                    {
+                        var descLimpia = t.Descripcion.Split(" · Descargar PDF:")[0].Trim();
+                        lineas.Add($"💳 {descLimpia}");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(t.UrlAccion))
+                        lineas.Add($"📄 [{t.TextoBoton}]({t.UrlAccion})");
+                }
+                else if (intent == "horarios_hoy")
+                {
+                    lineas.Add($"🎬 **{t.Titulo}**");
+
+                    if (!string.IsNullOrWhiteSpace(t.Subtitulo))
+                        lineas.Add($"📍 {t.Subtitulo}");
+
+                    if (!string.IsNullOrWhiteSpace(t.Descripcion))
+                        lineas.Add($"💺 {t.Descripcion}");
+
+                    if (!string.IsNullOrWhiteSpace(t.UrlAccion))
+                        lineas.Add($"👉 [{t.TextoBoton}]({t.UrlAccion})");
+                }
+                else if (intent == "consultar_sedes")
+                {
+                    var tituloSede = !string.IsNullOrWhiteSpace(t.Subtitulo)
+                        ? $"📍 **{t.Titulo}** *({t.Subtitulo})*"
+                        : $"📍 **{t.Titulo}**";
+                    lineas.Add(tituloSede);
+
+                    if (!string.IsNullOrWhiteSpace(t.Descripcion))
+                        lineas.Add(t.Descripcion);
+
+                    if (!string.IsNullOrWhiteSpace(t.UrlAccion))
+                        lineas.Add($"👉 [{t.TextoBoton}]({t.UrlAccion})");
+                }
+                else
+                {
+                    lineas.Add($"⭐ **{t.Titulo}**");
+                    if (!string.IsNullOrWhiteSpace(t.Subtitulo))
+                        lineas.Add(t.Subtitulo);
+                    if (!string.IsNullOrWhiteSpace(t.Descripcion))
+                        lineas.Add(t.Descripcion);
+                    if (!string.IsNullOrWhiteSpace(t.UrlAccion))
+                        lineas.Add($"👉 [{t.TextoBoton}]({t.UrlAccion})");
+                }
+
+                bloques.Add(string.Join("  \n", lineas));
+            }
+
+            return $"{respuesta.RespuestaTexto}\n\n{string.Join("\n\n---\n\n", bloques)}";
         }
     }
 }

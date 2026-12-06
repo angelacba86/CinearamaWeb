@@ -79,7 +79,10 @@
                   "properties": {
                     "exito": { "type": "boolean" },
                     "intentDetectado": { "type": "string" },
-                    "respuestaTexto": { "type": "string" },
+                    "respuestaTexto": {
+                      "type": "string",
+                      "description": "Texto en Markdown ya formateado en bloques verticales (con póster, detalles y enlaces clickeables). Mostrar directamente sin convertir a tablas."
+                    },
                     "tarjetas": {
                       "type": "array",
                       "items": {
@@ -88,7 +91,8 @@
                           "titulo": { "type": "string" },
                           "subtitulo": { "type": "string" },
                           "descripcion": { "type": "string" },
-                          "textoBoton": { "type": "string", "description": "Texto sugerido para el enlace o botón (ej. Descargar PDF + QR)" },
+                          "imagenUrl": { "type": "string", "description": "URL absoluta HTTPS del póster de la película redimensionado para mostrar en Markdown con ![](imagenUrl)" },
+                          "textoBoton": { "type": "string", "description": "Texto sugerido para el enlace o botón (ej. Ver Funciones o Descargar PDF + QR)" },
                           "urlAccion": { "type": "string", "description": "URL absoluta HTTPS lista para abrir o descargar (enlace directo al PDF del boleto o detalle de película). Incluir siempre como enlace clickeable al responder al usuario." }
                         }
                       }
