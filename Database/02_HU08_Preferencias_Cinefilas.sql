@@ -129,24 +129,123 @@ BEGIN
 END;
 GO
 
--- 3.3 Obtener preferencias cinéfilas guardadas del usuario
+-- 3.3 Obtener preferencias cinéfilas guardadas del usuario + perfil calculado al vuelo (historial)
 CREATE OR ALTER PROCEDURE sp_ObtenerPreferenciasUsuario
     @idUsuario INT
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    DECLARE @ultimaEdicionManual DATETIME = (
+        SELECT MAX(fechaRegistro) FROM PreferenciaUsuario WHERE idUsuario = @idUsuario
+    );
+    DECLARE @sedeManual INT = (
+        SELECT TOP 1 sedeHabitual FROM PreferenciaUsuario WHERE idUsuario = @idUsuario
+    );
+    DECLARE @formatoManual VARCHAR(30) = ISNULL((
+        SELECT TOP 1 formatoPreferido FROM PreferenciaUsuario WHERE idUsuario = @idUsuario
+    ), '2D - Subtitulada');
+
+    -- Sede dinámica al vuelo: >= 2 compras posteriores a la última edición manual (o totales si no editó)
+    DECLARE @sedeHistorial INT = (
+        SELECT TOP 1 s.idCine
+        FROM Venta v
+        INNER JOIN Funcion f ON v.idFuncion = f.idFuncion
+        INNER JOIN Sala s ON f.idSala = s.idSala
+        WHERE v.idUsuario = @idUsuario
+          AND (@ultimaEdicionManual IS NULL OR v.fecha > @ultimaEdicionManual)
+        GROUP BY s.idCine
+        HAVING COUNT(*) >= 2
+        ORDER BY COUNT(*) DESC, MAX(v.fecha) DESC
+    );
+
+    DECLARE @sedeEfectiva INT = ISNULL(@sedeHistorial, @sedeManual);
+    DECLARE @sedePorHistorial BIT = CASE
+        WHEN @sedeHistorial IS NOT NULL AND (@sedeManual IS NULL OR @sedeHistorial <> @sedeManual) THEN 1
+        ELSE 0
+    END;
+    DECLARE @nombreSedeEfectiva VARCHAR(100) = (
+        SELECT nombre FROM Cine WHERE idCine = @sedeEfectiva
+    );
+
+    ;WITH GenerosExplicitosTokens AS (
+        SELECT DISTINCT LTRIM(RTRIM(sp.value)) AS token
+        FROM PreferenciaUsuario pu
+        INNER JOIN Genero g ON pu.idGenero = g.idGenero
+        CROSS APPLY STRING_SPLIT(g.nombreGenero, '/') sp
+        WHERE pu.idUsuario = @idUsuario
+          AND LTRIM(RTRIM(sp.value)) <> ''
+    ),
+    GenerosHistorial AS (
+        SELECT
+            LTRIM(RTRIM(sp.value)) AS NombreGenero,
+            COUNT(*) AS CantidadCompras
+        FROM Venta v
+        INNER JOIN Funcion f ON v.idFuncion = f.idFuncion
+        INNER JOIN Pelicula p ON f.idPelicula = p.idPelicula
+        CROSS APPLY STRING_SPLIT(p.genero, '/') sp
+        WHERE v.idUsuario = @idUsuario
+          AND LTRIM(RTRIM(sp.value)) <> ''
+        GROUP BY LTRIM(RTRIM(sp.value))
+    ),
+    Resultado AS (
+        -- 1. Géneros elegidos explícitamente por el usuario
+        SELECT
+            pu.idPreferencia     AS IdPreferencia,
+            pu.idUsuario         AS IdUsuario,
+            pu.idGenero          AS IdGenero,
+            g.nombreGenero       AS NombreGenero,
+            @formatoManual       AS FormatoPreferido,
+            @sedeEfectiva        AS SedeHabitual,
+            @nombreSedeEfectiva  AS NombreSedeHabitual,
+            'EXPLICITO'          AS Origen,
+            ISNULL((
+                SELECT MAX(gh.CantidadCompras)
+                FROM GenerosHistorial gh
+                WHERE g.nombreGenero LIKE '%' + gh.NombreGenero + '%'
+            ), 0)                AS CantidadCompras,
+            @sedePorHistorial    AS SedeActualizadaPorHistorial,
+            0                    AS OrdenOrigen
+        FROM PreferenciaUsuario pu
+        INNER JOIN Genero g ON pu.idGenero = g.idGenero
+        WHERE pu.idUsuario = @idUsuario
+
+        UNION ALL
+
+        -- 2. Géneros descubiertos al vuelo (>= 2 compras y no marcados explícitamente)
+        SELECT
+            0                            AS IdPreferencia,
+            @idUsuario                   AS IdUsuario,
+            ISNULL(g.idGenero, 0)        AS IdGenero,
+            ISNULL(g.nombreGenero, gh.NombreGenero) AS NombreGenero,
+            @formatoManual               AS FormatoPreferido,
+            @sedeEfectiva                AS SedeHabitual,
+            @nombreSedeEfectiva          AS NombreSedeHabitual,
+            'HISTORIAL'                  AS Origen,
+            gh.CantidadCompras           AS CantidadCompras,
+            @sedePorHistorial            AS SedeActualizadaPorHistorial,
+            1                            AS OrdenOrigen
+        FROM GenerosHistorial gh
+        LEFT JOIN Genero g ON LOWER(LTRIM(RTRIM(g.nombreGenero))) = LOWER(gh.NombreGenero)
+        WHERE gh.CantidadCompras >= 2
+          AND NOT EXISTS (
+              SELECT 1
+              FROM GenerosExplicitosTokens et
+              WHERE LOWER(et.token) = LOWER(gh.NombreGenero)
+          )
+    )
     SELECT
-        pu.idPreferencia     AS IdPreferencia,
-        pu.idUsuario         AS IdUsuario,
-        pu.idGenero          AS IdGenero,
-        g.nombreGenero       AS NombreGenero,
-        pu.formatoPreferido  AS FormatoPreferido,
-        pu.sedeHabitual      AS SedeHabitual,
-        c.nombre             AS NombreSedeHabitual
-    FROM PreferenciaUsuario pu
-    INNER JOIN Genero g ON pu.idGenero = g.idGenero
-    LEFT JOIN Cine c ON pu.sedeHabitual = c.idCine
-    WHERE pu.idUsuario = @idUsuario
-    ORDER BY g.nombreGenero ASC;
+        IdPreferencia,
+        IdUsuario,
+        IdGenero,
+        NombreGenero,
+        FormatoPreferido,
+        SedeHabitual,
+        NombreSedeHabitual,
+        Origen,
+        CantidadCompras,
+        SedeActualizadaPorHistorial
+    FROM Resultado
+    ORDER BY OrdenOrigen ASC, CantidadCompras DESC, NombreGenero ASC;
 END;
 GO

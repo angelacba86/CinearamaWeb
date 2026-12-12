@@ -43,7 +43,7 @@ namespace CineramaWebApp.Services
             if (ContieneAlguno(t, "yape", "plin", "tarjeta", "invitado", "pago", "maximo", "cuantas entradas", "como compro"))
                 return "soporte_compra";
 
-            if (ContieneAlguno(t, "nino", "niño", "familia", "hijo", "pareja", "cita", "corta", "rapida", "plan"))
+            if (ContieneAlguno(t, "nino", "niño", "familia", "familiar", "infantil", "hijo", "pareja", "cita", "corta", "rapida", "plan"))
                 return "recomendar_por_plan";
 
             if (ExtraerGenero(t) != null)
@@ -139,7 +139,10 @@ namespace CineramaWebApp.Services
             // Evitar que valores genéricos enviados por el LLM (ej. "favoritos", "todos") bloqueen el filtro SQL
             string? generoFiltro = LimpiarGeneroFiltro(request.Genero);
             int? idCine = request.CineId ?? perfil?.SedeHabitual;
-            var generosFavoritos = ExtraerListaGeneros(perfil?.GenerosPreferidos);
+            var generosFavoritos = ExtraerListaGeneros(perfil?.GenerosPreferidos)
+                .Concat(ExtraerListaGeneros(perfil?.GenerosDescubiertos))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
             bool sinCoincidenciasFavoritos = false;
 
             var recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
@@ -216,26 +219,54 @@ namespace CineramaWebApp.Services
             }
 
             string contextoPerfil = "";
-            if (!string.IsNullOrWhiteSpace(perfil?.GenerosPreferidos))
+            if (!string.IsNullOrWhiteSpace(perfil?.GenerosPreferidos) && !string.IsNullOrWhiteSpace(perfil?.GenerosDescubiertos))
+            {
+                contextoPerfil = $" según tus gustos favoritos ({perfil.GenerosPreferidos}) y tu historial reciente ({perfil.GenerosDescubiertos})";
+            }
+            else if (!string.IsNullOrWhiteSpace(perfil?.GenerosPreferidos))
             {
                 contextoPerfil = $" según tus gustos favoritos ({perfil.GenerosPreferidos})";
+            }
+            else if (!string.IsNullOrWhiteSpace(perfil?.GenerosDescubiertos))
+            {
+                contextoPerfil = $" según tu historial reciente ({perfil.GenerosDescubiertos})";
             }
             else if (!string.IsNullOrWhiteSpace(perfil?.GenerosComprados))
             {
                 contextoPerfil = $" basándome en tu historial de compras ({perfil.GenerosComprados})";
             }
 
-            string textoRespuesta = !recomendaciones.Any()
-                ? $"{saludoNombre}, por ahora no encontré funciones activas, pero puedes explorar toda nuestra cartelera."
-                : sinCoincidenciasFavoritos
-                    ? $"{saludoNombre}, por el momento no tenemos funciones activas de tus géneros favoritos ({perfil?.GenerosPreferidos}), pero estas son otras opciones destacadas en cartelera:"
-                    : $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{contextoPerfil}:";
+            bool esInvitado = perfil == null;
+            bool pidioSusGustos = ContieneAlguno(Normalizar(request.Mensaje), "mis gustos", "mi gusto", "favorit", "preferencia", "perfil");
+
+            string etiquetasPerfil = string.Join(", ", generosFavoritos);
+            string textoRespuesta;
+            if (!recomendaciones.Any())
+            {
+                textoRespuesta = $"{saludoNombre}, por ahora no encontré funciones con asientos disponibles, pero puedes explorar toda nuestra cartelera.";
+            }
+            else if (esInvitado)
+            {
+                textoRespuesta = pidioSusGustos
+                    ? "Hola, aún no has iniciado sesión para leer tus gustos guardados, pero aquí tienes las películas más populares con funciones disponibles ahora. Si inicias sesión, puedo recomendarte según tu perfil, o dime qué género prefieres:"
+                    : "Hola, aquí tienes las películas más populares en cartelera con funciones disponibles:";
+            }
+            else if (sinCoincidenciasFavoritos)
+            {
+                textoRespuesta = $"{saludoNombre}, por el momento no tenemos funciones disponibles de tus géneros de perfil ({etiquetasPerfil}), pero estas son otras opciones destacadas en cartelera:";
+            }
+            else
+            {
+                textoRespuesta = $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{contextoPerfil}:";
+            }
 
             var respuesta = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "recomendar_pelicula",
                 RespuestaTexto = textoRespuesta,
-                SugerenciasRapidas = new List<string> { "Horarios disponibles hoy", "Mis puntos", "Plan en familia", "Mi último boleto" }
+                SugerenciasRapidas = esInvitado
+                    ? new List<string> { "Acción", "Comedia", "Plan en familia", "Horarios disponibles hoy" }
+                    : new List<string> { "Horarios disponibles hoy", "Mis puntos", "Plan en familia", "Mi último boleto" }
             };
 
             foreach (var p in recomendaciones)
@@ -244,9 +275,7 @@ namespace CineramaWebApp.Services
                 {
                     Titulo = p.Titulo,
                     Subtitulo = $"{p.Genero} · {p.DuracionMinutos} min · {p.Clasificacion} · Desde S/ {p.PrecioMinimo:F2}",
-                    Descripcion = p.NombreCine != null
-                        ? $"Próxima función: {p.ProximoHorario:dd/MM HH:mm} en {p.NombreCine}"
-                        : p.Sinopsis,
+                    Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
                     UrlAccion = $"/Cartelera/Detalle/{p.IdPelicula}"
@@ -272,8 +301,8 @@ namespace CineramaWebApp.Services
                 IntentDetectado = "buscar_por_genero",
                 RespuestaTexto = peliculas.Any()
                     ? $"Estas son las películas de {genero} disponibles en cartelera:"
-                    : $"Por el momento no tenemos funciones activas de {genero}, pero te invito a explorar otros estrenos en cartelera.",
-                SugerenciasRapidas = new List<string> { "Recomiéndame una película", "Horarios disponibles hoy", "Ver sedes" }
+                    : $"Por el momento no tenemos funciones disponibles de {genero}, pero te invito a explorar otros estrenos en cartelera.",
+                SugerenciasRapidas = new List<string> { "Recomiéndame una película", "Plan en familia", "Horarios disponibles hoy", "Ver sedes" }
             };
 
             foreach (var p in peliculas)
@@ -281,8 +310,8 @@ namespace CineramaWebApp.Services
                 resp.Tarjetas.Add(new WatsonTarjetaDTO
                 {
                     Titulo = p.Titulo,
-                    Subtitulo = $"{p.Genero} · {p.DuracionMinutos} min · Desde S/ {p.PrecioMinimo:F2}",
-                    Descripcion = p.NombreCine != null ? $"Próxima función: {p.ProximoHorario:dd/MM HH:mm} ({p.NombreCine})" : p.Sinopsis,
+                    Subtitulo = $"{p.Genero} · {p.DuracionMinutos} min · {p.Clasificacion} · Desde S/ {p.PrecioMinimo:F2}",
+                    Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
                     UrlAccion = $"/Cartelera/Detalle/{p.IdPelicula}"
@@ -300,17 +329,17 @@ namespace CineramaWebApp.Services
             int? duracionMax = null;
             string etiquetaPlan = "tu plan de hoy";
 
-            if (ContieneAlguno(texto, "nino", "niño", "familia", "hijo"))
+            if (ContieneAlguno(texto, "nino", "niño", "familia", "familiar", "hijo", "infantil"))
             {
-                clasificacion = "APT";
-                etiquetaPlan = "ir en familia o con niños (APT)";
+                clasificacion = "Apta";
+                etiquetaPlan = "ir en familia o con niños (Apta para todos)";
             }
             else if (ContieneAlguno(texto, "corta", "rapida"))
             {
                 duracionMax = 115;
                 etiquetaPlan = "una película ágil (menos de 2 horas)";
             }
-            else if (ContieneAlguno(texto, "pareja", "cita"))
+            else if (ContieneAlguno(texto, "pareja", "cita", "romantic"))
             {
                 genero = "Comedia";
                 etiquetaPlan = "un plan en pareja";
@@ -318,20 +347,31 @@ namespace CineramaWebApp.Services
 
             var peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                 idUsuario: request.UserId,
+                idCine: request.CineId,
                 generoFiltro: genero,
                 clasificacionFiltro: clasificacion,
                 duracionMax: duracionMax)).ToList();
 
-            if (!peliculas.Any())
+            // Si filtró por sede y no hubo resultados, reintentar en todas las sedes manteniendo el filtro del plan
+            if (!peliculas.Any() && request.CineId.HasValue)
             {
-                peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(idUsuario: request.UserId)).ToList();
+                peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
+                    idUsuario: request.UserId,
+                    generoFiltro: genero,
+                    clasificacionFiltro: clasificacion,
+                    duracionMax: duracionMax)).ToList();
             }
 
+            bool esLogueado = request.UserId.HasValue && request.UserId.Value > 0;
             var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "recomendar_por_plan",
-                RespuestaTexto = $"¡Buen plan! Para {etiquetaPlan} te sugiero estas opciones:",
-                SugerenciasRapidas = new List<string> { "Horarios disponibles hoy", "Recomiéndame según mis gustos", "Mis puntos" }
+                RespuestaTexto = peliculas.Any()
+                    ? $"¡Buen plan! Para {etiquetaPlan} te sugiero estas opciones:"
+                    : $"Por el momento no encontré funciones con asientos disponibles para {etiquetaPlan}, pero puedes revisar toda la cartelera.",
+                SugerenciasRapidas = esLogueado
+                    ? new List<string> { "Horarios disponibles hoy", "Recomiéndame según mis gustos", "Mis puntos" }
+                    : new List<string> { "Horarios disponibles hoy", "Recomiéndame una película", "Acción", "Comedia" }
             };
 
             foreach (var p in peliculas)
@@ -339,8 +379,8 @@ namespace CineramaWebApp.Services
                 resp.Tarjetas.Add(new WatsonTarjetaDTO
                 {
                     Titulo = p.Titulo,
-                    Subtitulo = $"{p.Genero} · {p.DuracionMinutos} min · {p.Clasificacion}",
-                    Descripcion = p.NombreCine != null ? $"Próxima función: {p.ProximoHorario:dd/MM HH:mm} en {p.NombreCine}" : p.Sinopsis,
+                    Subtitulo = $"{p.Genero} · {p.DuracionMinutos} min · {p.Clasificacion} · Desde S/ {p.PrecioMinimo:F2}",
+                    Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
                     UrlAccion = $"/Cartelera/Detalle/{p.IdPelicula}"
@@ -545,14 +585,41 @@ namespace CineramaWebApp.Services
             {
                 IntentDetectado = "saludo",
                 RespuestaTexto = $"¡{saludoNombre}! Soy el Asistente Inteligente de Cinerama (IBM Watson).{extra} ¿En qué te ayudo hoy?",
-                SugerenciasRapidas = new List<string>
-                {
-                    "Recomiéndame una película",
-                    "Horarios disponibles hoy",
-                    "Mis puntos",
-                    "Mi último boleto"
-                }
+                SugerenciasRapidas = perfil != null
+                    ? new List<string>
+                    {
+                        "Recomiéndame una película",
+                        "Horarios disponibles hoy",
+                        "Mis puntos",
+                        "Mi último boleto"
+                    }
+                    : new List<string>
+                    {
+                        "Recomiéndame una película",
+                        "Plan en familia",
+                        "Horarios disponibles hoy",
+                        "Ver sedes"
+                    }
             };
+        }
+
+        private static string? FormatearDescripcionPelicula(PeliculaRecomendadaDTO p)
+        {
+            if (p.NombreCine == null)
+                return p.Sinopsis;
+
+            string baseDesc = $"Próxima función: {p.ProximoHorario:dd/MM HH:mm} en {p.NombreCine}";
+            if (p.AsientosLibresProximaFuncion.HasValue
+                && p.AsientosLibresProximaFuncion.Value > 0
+                && p.AsientosLibresProximaFuncion.Value <= 10)
+            {
+                string etiquetaButacas = p.AsientosLibresProximaFuncion.Value == 1
+                    ? "¡Última butaca!"
+                    : $"¡Últimas {p.AsientosLibresProximaFuncion.Value} butacas!";
+                return $"{baseDesc} · {etiquetaButacas}";
+            }
+
+            return baseDesc;
         }
 
         private static List<string> ExtraerListaGeneros(string? generosTexto)

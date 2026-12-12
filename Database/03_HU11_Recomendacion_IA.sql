@@ -8,7 +8,7 @@ USE BD_CINERAMA;
 GO
 
 -- ----------------------------------------------------------------------------
--- 1. PERFIL CINÉFILO CONSOLIDADO DEL USUARIO (Preferencias + Historial)
+-- 1. PERFIL CINÉFILO CONSOLIDADO DEL USUARIO (Preferencias + Historial al vuelo)
 -- ----------------------------------------------------------------------------
 CREATE OR ALTER PROCEDURE sp_ObtenerPerfilCinefiloUsuario
     @idUsuario INT
@@ -16,6 +16,45 @@ AS
 BEGIN
     SET NOCOUNT ON;
 
+    DECLARE @ultimaEdicionManual DATETIME = (
+        SELECT MAX(fechaRegistro) FROM PreferenciaUsuario WHERE idUsuario = @idUsuario
+    );
+    DECLARE @sedeManual INT = (
+        SELECT TOP 1 sedeHabitual FROM PreferenciaUsuario WHERE idUsuario = @idUsuario
+    );
+    DECLARE @sedeHistorial INT = (
+        SELECT TOP 1 s.idCine
+        FROM Venta v
+        INNER JOIN Funcion f ON v.idFuncion = f.idFuncion
+        INNER JOIN Sala s ON f.idSala = s.idSala
+        WHERE v.idUsuario = @idUsuario
+          AND (@ultimaEdicionManual IS NULL OR v.fecha > @ultimaEdicionManual)
+        GROUP BY s.idCine
+        HAVING COUNT(*) >= 2
+        ORDER BY COUNT(*) DESC, MAX(v.fecha) DESC
+    );
+
+    ;WITH GenerosExplicitosTokens AS (
+        SELECT DISTINCT LTRIM(RTRIM(sp.value)) AS token
+        FROM PreferenciaUsuario pu
+        INNER JOIN Genero g ON pu.idGenero = g.idGenero
+        CROSS APPLY STRING_SPLIT(g.nombreGenero, '/') sp
+        WHERE pu.idUsuario = @idUsuario
+          AND LTRIM(RTRIM(sp.value)) <> ''
+    ),
+    GenerosDescubiertos AS (
+        SELECT
+            LTRIM(RTRIM(sp.value)) AS genero,
+            COUNT(*) AS totalCompras
+        FROM Venta v
+        INNER JOIN Funcion f ON v.idFuncion = f.idFuncion
+        INNER JOIN Pelicula p ON f.idPelicula = p.idPelicula
+        CROSS APPLY STRING_SPLIT(p.genero, '/') sp
+        WHERE v.idUsuario = @idUsuario
+          AND LTRIM(RTRIM(sp.value)) <> ''
+        GROUP BY LTRIM(RTRIM(sp.value))
+        HAVING COUNT(*) >= 2
+    )
     SELECT
         u.idUsuario AS IdUsuario,
         LTRIM(RTRIM(u.nombres)) AS PrimerNombre,
@@ -25,11 +64,7 @@ BEGIN
             FROM PreferenciaUsuario pu
             WHERE pu.idUsuario = u.idUsuario
         ) AS FormatoPreferido,
-        (
-            SELECT TOP 1 pu.sedeHabitual
-            FROM PreferenciaUsuario pu
-            WHERE pu.idUsuario = u.idUsuario
-        ) AS SedeHabitual,
+        ISNULL(@sedeHistorial, @sedeManual) AS SedeHabitual,
         STUFF((
             SELECT ', ' + g.nombreGenero
             FROM PreferenciaUsuario pu2
@@ -38,6 +73,16 @@ BEGIN
             ORDER BY g.nombreGenero
             FOR XML PATH(''), TYPE
         ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS GenerosPreferidos,
+        STUFF((
+            SELECT ', ' + gd.genero
+            FROM GenerosDescubiertos gd
+            WHERE NOT EXISTS (
+                SELECT 1 FROM GenerosExplicitosTokens et
+                WHERE LOWER(et.token) = LOWER(gd.genero)
+            )
+            ORDER BY gd.totalCompras DESC, gd.genero ASC
+            FOR XML PATH(''), TYPE
+        ).value('.', 'NVARCHAR(MAX)'), 1, 2, '') AS GenerosDescubiertos,
         STUFF((
             SELECT DISTINCT ', ' + p.genero
             FROM Venta v
@@ -55,7 +100,8 @@ GO
 -- ----------------------------------------------------------------------------
 -- 2. MOTOR DE SCORING DE RECOMENDACIÓN DE PELÍCULAS (TOP 3)
 --    Peso 5: Género coincide con preferencias cinéfilas declaradas (HU08 - prioridad principal)
---    Peso 2..4: Género coincide con historial de compras del usuario (tope 4 para no opacar favoritos)
+--    Peso 4: Género descubierto al vuelo (>= 2 compras en historial, entra al filtro de afinidad)
+--    Peso 2: Género con 1 compra en historial (ayuda a desempatar)
 --    Peso 5: Coincidencia directa con género solicitado explícitamente
 --    Soporta géneros compuestos ("Acción / Ciencia Ficción") mediante STRING_SPLIT
 --    Excluye películas que el usuario ya compró (cuando existen otras opciones)
@@ -79,7 +125,8 @@ BEGIN
     GenerosHistorial AS (
         SELECT
             LTRIM(RTRIM(sp.value)) AS genero,
-            CASE WHEN COUNT(*) * 2 > 4 THEN 4 ELSE COUNT(*) * 2 END AS PesoHistorial
+            COUNT(*) AS TotalCompras,
+            CASE WHEN COUNT(*) >= 2 THEN 4 ELSE 2 END AS PesoHistorial
         FROM Venta v
         INNER JOIN Funcion f ON v.idFuncion = f.idFuncion
         INNER JOIN Pelicula p ON f.idPelicula = p.idPelicula
@@ -100,6 +147,15 @@ BEGIN
           AND pu.idUsuario = @idUsuario
           AND LTRIM(RTRIM(sp.value)) <> ''
     ),
+    GenerosDescubiertos AS (
+        SELECT gh.genero
+        FROM GenerosHistorial gh
+        WHERE gh.TotalCompras >= 2
+          AND NOT EXISTS (
+              SELECT 1 FROM GenerosPreferidos gp
+              WHERE LOWER(gp.genero) = LOWER(gh.genero)
+          )
+    ),
     Candidatas AS (
         SELECT
             p.idPelicula AS IdPelicula,
@@ -116,7 +172,11 @@ BEGIN
                 + CASE WHEN pv.idPelicula IS NULL THEN 1 ELSE -5 END
             ) AS PuntajeAfinidad,
             CASE WHEN pv.idPelicula IS NOT NULL THEN 1 ELSE 0 END AS YaVista,
-            CASE WHEN EXISTS (SELECT 1 FROM GenerosPreferidos gp WHERE p.genero LIKE '%' + gp.genero + '%') THEN 1 ELSE 0 END AS CoincidePreferido,
+            CASE
+                WHEN EXISTS (SELECT 1 FROM GenerosPreferidos gp WHERE p.genero LIKE '%' + gp.genero + '%')
+                  OR EXISTS (SELECT 1 FROM GenerosDescubiertos gd WHERE p.genero LIKE '%' + gd.genero + '%')
+                THEN 1 ELSE 0
+            END AS CoincidePreferido,
             MIN(f.horario) AS ProximoHorario,
             MIN(f.precioUnitario) AS PrecioMinimo
         FROM Pelicula p
@@ -165,7 +225,7 @@ BEGIN
     WHERE
         @idUsuario IS NULL
         OR (@generoFiltro IS NOT NULL AND @generoFiltro <> '')
-        OR NOT EXISTS (SELECT 1 FROM GenerosPreferidos)
+        OR (NOT EXISTS (SELECT 1 FROM GenerosPreferidos) AND NOT EXISTS (SELECT 1 FROM GenerosDescubiertos))
         OR c.CoincidePreferido = 1
     ORDER BY c.YaVista ASC, c.PuntajeAfinidad DESC, c.ProximoHorario ASC;
 END;

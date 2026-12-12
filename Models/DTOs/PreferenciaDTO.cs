@@ -15,6 +15,9 @@ namespace CineramaWebApp.Models.DTOs
         public string FormatoPreferido { get; set; } = "2D - Subtitulada";
         public int? SedeHabitual { get; set; }
         public string? NombreSedeHabitual { get; set; }
+        public string Origen { get; set; } = "EXPLICITO";
+        public int CantidadCompras { get; set; }
+        public bool SedeActualizadaPorHistorial { get; set; }
     }
 
     public class GuardarPreferenciasRequestDTO

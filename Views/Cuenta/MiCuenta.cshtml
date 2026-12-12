@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = "Mi Cuenta - Cinerama";
     var primeraPref = Model.Preferencias.FirstOrDefault();
+    var preferenciasExplicitas = Model.Preferencias.Where(p => !string.Equals(p.Origen, "HISTORIAL", StringComparison.OrdinalIgnoreCase)).ToList();
+    var preferenciasHistorial = Model.Preferencias.Where(p => string.Equals(p.Origen, "HISTORIAL", StringComparison.OrdinalIgnoreCase)).ToList();
 }
 
 <div class="container my-5">
@@ -41,18 +43,39 @@
                 <div class="mb-2">
                     <span class="small text-white-50 d-block mb-1">Géneros Favoritos:</span>
                     <div class="d-flex flex-wrap gap-2">
-                        @foreach (var pref in Model.Preferencias)
+                        @foreach (var pref in preferenciasExplicitas)
                         {
                             <span class="badge bg-danger rounded-pill px-3 py-2">@pref.NombreGenero</span>
                         }
+                        @foreach (var pref in preferenciasHistorial)
+                        {
+                            <span class="badge bg-warning text-dark rounded-pill px-3 py-2"
+                                  title="Descubierto automáticamente por tu historial (@pref.CantidadCompras compras)">
+                                <i class="bi bi-stars me-1"></i>@pref.NombreGenero
+                            </span>
+                        }
                     </div>
+                    @if (preferenciasHistorial.Any())
+                    {
+                        <div class="small text-white-50 mt-2 d-flex flex-wrap gap-3">
+                            <span><span class="badge bg-danger rounded-pill me-1">&nbsp;</span>Elegidos por ti</span>
+                            <span><span class="badge bg-warning text-dark rounded-pill me-1"><i class="bi bi-stars"></i></span>Descubiertos por tu historial (2+ compras)</span>
+                        </div>
+                    }
                 </div>
                 <div class="row mt-3 small text-white-50">
                     <div class="col-md-6">
                         <i class="bi bi-camera-reels text-warning me-1"></i><strong>Formato preferido:</strong> <span class="text-white">@(primeraPref?.FormatoPreferido ?? "2D - Subtitulada")</span>
                     </div>
                     <div class="col-md-6">
-                        <i class="bi bi-geo-alt-fill text-danger me-1"></i><strong>Sede habitual:</strong> <span class="text-white">@(primeraPref?.NombreSedeHabitual ?? "Cualquier sede")</span>
+                        <i class="bi bi-geo-alt-fill text-danger me-1"></i><strong>Sede habitual:</strong>
+                        <span class="text-white">@(primeraPref?.NombreSedeHabitual ?? "Cualquier sede")</span>
+                        @if (primeraPref?.SedeActualizadaPorHistorial == true)
+                        {
+                            <span class="badge bg-info text-dark ms-1" title="Actualizada automáticamente según tus compras recientes">
+                                <i class="bi bi-stars me-1"></i>Por tus visitas
+                            </span>
+                        }
                     </div>
                 </div>
             }
@@ -186,7 +209,8 @@
         const data = await res.json();
 
         const actuales = data.preferenciasActuales || [];
-        actuales.forEach(p => generosMiCuenta.add(p.idGenero || p.IdGenero));
+        const explicitas = actuales.filter(p => (p.origen || p.Origen || "EXPLICITO").toUpperCase() === "EXPLICITO");
+        explicitas.forEach(p => generosMiCuenta.add(p.idGenero || p.IdGenero));
         document.getElementById("contGenMiCuenta").textContent = generosMiCuenta.size;
 
         const cont = document.getElementById("chipsGenerosMiCuenta");

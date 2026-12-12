@@ -8,6 +8,7 @@ namespace CineramaWebApp.Models.DTOs
         public string? FormatoPreferido { get; set; }
         public int? SedeHabitual { get; set; }
         public string? GenerosPreferidos { get; set; }
+        public string? GenerosDescubiertos { get; set; }
         public string? GenerosComprados { get; set; }
     }
 
@@ -25,6 +26,8 @@ namespace CineramaWebApp.Models.DTOs
         public decimal PrecioMinimo { get; set; }
         public int? IdProximaFuncion { get; set; }
         public string? NombreCine { get; set; }
+        public int? AsientosLibresProximaFuncion { get; set; }
+        public int TotalEntradasVendidas { get; set; }
     }
 
     public class HorarioDisponibleDTO
