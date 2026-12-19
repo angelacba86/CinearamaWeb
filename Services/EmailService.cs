@@ -41,7 +41,7 @@ namespace CineramaWebApp.Services
             string? user = smtpSection["Username"];
             string? pass = smtpSection["Password"];
             string fromEmail = !string.IsNullOrWhiteSpace(smtpSection["FromEmail"]) ? smtpSection["FromEmail"]! : (user ?? "boletos@cinerama.com.pe");
-            string fromName = smtpSection["FromName"] ?? "Cinerama Perú";
+            string fromName = smtpSection["FromName"] ?? "Cinerama";
 
             if (!habilitado || string.IsNullOrWhiteSpace(host) || string.IsNullOrWhiteSpace(user) || string.IsNullOrWhiteSpace(pass))
             {
@@ -111,7 +111,7 @@ namespace CineramaWebApp.Services
             string nombreEsc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(nombreCliente) ? "Cinéfilo" : nombreCliente);
             string peliculaEsc = WebUtility.HtmlEncode(pelicula);
             string ticketEsc = WebUtility.HtmlEncode(codigoTicket);
-            string cineEsc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(cine) ? "Cinerama Perú" : cine);
+            string cineEsc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(cine) ? "Cinerama" : cine);
             string salaEsc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(sala) ? "Sala asignada" : sala);
             string fechaEsc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(fechaHora) ? "Próxima función" : fechaHora);
             string asientosEsc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(asientos) ? "Ver PDF adjunto" : asientos);
@@ -161,13 +161,15 @@ namespace CineramaWebApp.Services
           <!-- HEADER DE MARCA -->
           <tr>
             <td style='background-color:#c82333;padding:22px 24px;text-align:center;'>
-              <div style='font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#ffe082;margin-bottom:6px;'>
-                Boleto Digital Confirmado · Cero Papel
+              <div style='margin-bottom:8px;'>
+                <span style='display:inline-block;background-color:#16191e;color:#ffe082;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;padding:4px 12px;border-radius:999px;'>
+                  Boleto Digital Confirmado · Cero Papel
+                </span>
               </div>
               <div style='font-size:24px;font-weight:800;letter-spacing:0.5px;color:#ffffff;'>
-                🎬 CINERAMA PERÚ
+                🎬 CINERAMA
               </div>
-              <div style='font-size:13px;color:#f8f9fa;margin-top:4px;'>
+              <div style='font-size:13px;color:#ffffff;margin-top:4px;'>
                 ¡Todo listo para que disfrutes la función, {nombreEsc}!
               </div>
             </td>
@@ -260,7 +262,7 @@ namespace CineramaWebApp.Services
           <tr>
             <td style='background-color:#16191e;padding:16px 24px;text-align:center;border-top:1px solid #3a4250;'>
               <div style='font-size:12px;color:#b8c0cc;margin-bottom:4px;'>
-                Gracias por elegir <strong style='color:#f1f3f5;'>CINERAMA PERÚ</strong> · Tu cine favorito cerca de ti
+                Gracias por elegir <strong style='color:#f1f3f5;'>CINERAMA</strong> · Tu cine favorito cerca de ti
               </div>
               <div style='font-size:11px;color:#7d8796;'>
                 Este correo fue enviado automáticamente tras tu compra digital. Política Cero Papel.
