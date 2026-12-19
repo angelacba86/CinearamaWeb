@@ -161,10 +161,8 @@ namespace CineramaWebApp.Services
           <!-- HEADER DE MARCA -->
           <tr>
             <td style='background-color:#c82333;padding:22px 24px;text-align:center;'>
-              <div style='margin-bottom:8px;'>
-                <span style='display:inline-block;background-color:#16191e;color:#ffe082;font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;padding:4px 12px;border-radius:999px;'>
-                  Boleto Digital Confirmado · Cero Papel
-                </span>
+              <div style='font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:#ffffff;margin-bottom:6px;'>
+                Boleto Digital Confirmado
               </div>
               <div style='font-size:24px;font-weight:800;letter-spacing:0.5px;color:#ffffff;'>
                 🎬 CINERAMA
