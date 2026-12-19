@@ -694,6 +694,15 @@ section[aria-labelledby="tituloHistorialCompras"] article.card {
     transform: translateY(10px) scale(0.9);
 }
 
+/* Ocultar lanzador genérico de IBM manteniendo showLauncher:true para evitar que wxo bloquee el scroll del body */
+#root .chatButton {
+    display: none !important;
+}
+
+body:has(.wxo-chat-locks-host-scroll):not(.wxo-chat-open):not(.modal-open) {
+    overflow-y: auto !important;
+}
+
 .cine-chat-fab-tooltip {
     background-color: #232833;
     color: var(--cine-text);

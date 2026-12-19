@@ -67,7 +67,7 @@
         function toggleCineramaChat(forzarEstado) {
             const abrir = typeof forzarEstado === "boolean" ? forzarEstado : !cineWxoAbierto;
             if (window.cineWxoInstance && typeof window.cineWxoInstance.changeView === "function") {
-                window.cineWxoInstance.changeView({ launcher: false, mainWindow: abrir });
+                window.cineWxoInstance.changeView({ launcher: !abrir, mainWindow: abrir });
             } else {
                 cineWxoPendienteAbrir = abrir;
             }
@@ -85,9 +85,6 @@
             hostURL: "@hostUrl",
             rootElementID: "root",
             showLauncher: true,
-            launcher: {
-                showLauncher: false
-            },
             style: {
                 headerColor: "#c82333",
                 primaryColor: "#c82333",
