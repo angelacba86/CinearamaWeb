@@ -394,11 +394,42 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     color: var(--cine-text);
 }
 
+/* UI/UX REFACTOR: Degradado dorado que nace en la tonalidad del borde (0.30) + marca de agua Boleto VIP */
 .pago-fidelizacion-card {
-    background: radial-gradient(circle at top right, rgba(245, 197, 66, 0.14), transparent 55%), #232833;
-    border: 1px solid rgba(245, 197, 66, 0.3);
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            rgba(245, 197, 66, 0.30) 0%,
+            rgba(245, 197, 66, 0.15) 26%,
+            rgba(245, 197, 66, 0.04) 54%,
+            transparent 76%
+        ),
+        #232833;
+    border: 1px solid rgba(245, 197, 66, 0.30);
     border-radius: 12px;
 }
+
+    .pago-fidelizacion-card::before {
+        content: "";
+        position: absolute;
+        top: -22px;
+        right: -16px;
+        width: 225px;
+        height: 225px;
+        pointer-events: none;
+        opacity: 0.42;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Cg transform='rotate(-18 64 56)'%3E%3Cpath d='M16 36H108V48C103 48 100 51.5 100 56C100 60.5 103 64 108 64V76H16V64C21 64 24 60.5 24 56C24 51.5 21 48 16 48V36Z' stroke='%2316191E' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cline x1='42' y1='36' x2='42' y2='76' stroke='%2316191E' stroke-width='1.8' stroke-dasharray='4 4'/%3E%3Cpath d='M74 44L77 52L85 52.5L79 57.5L81 65L74 60.5L67 65L69 57.5L63 52.5L71 52L74 44Z' stroke='%2316191E' stroke-width='1.8' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E");
+    }
+
+    .pago-fidelizacion-card > * {
+        position: relative;
+        z-index: 1;
+    }
 
 .badge-club-vip {
     display: inline-flex;
@@ -510,41 +541,256 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 /* ==========================================================
-   UI/UX REFACTOR: ASISTENTE CHAT CINERAMA (60-30-10, WCAG AA, A11Y)
+   UI/UX REFACTOR: PERFIL DE USUARIO (MI CUENTA)
    ========================================================== */
-.cine-chat-fab {
-    position: fixed;
-    bottom: 24px;
-    right: 24px;
-    z-index: 1055;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background-color: var(--cine-accent);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #ffffff;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+.btn-touch-44 {
+    min-height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.badge-genero-chip {
+    background-color: var(--cine-surface-2);
+    border: 1px solid var(--cine-border);
+    color: var(--cine-text);
+    font-weight: 500;
+    padding: 0.45rem 0.85rem;
+}
+
+.btn-chip-genero {
+    min-height: 44px;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    font-weight: 500;
+    background-color: var(--cine-surface-2);
+    border: 1px solid var(--cine-border);
+    color: var(--cine-text);
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+    .btn-chip-genero:hover {
+        border-color: #f1f3f5;
+        color: #ffffff;
+    }
+
+    .btn-chip-genero.activo {
+        background-color: rgba(200, 35, 51, 0.22);
+        border-color: var(--cine-danger-text);
+        color: #ffffff;
+        font-weight: 600;
+    }
+
+.cuenta-table thead th {
+    background-color: var(--cine-surface-2);
+    color: var(--cine-text);
+    font-weight: 600;
+    border-color: var(--cine-border-subtle);
+}
+
+/* UI/UX REFACTOR: Evita que la columna Detalle se aplaste en 4 líneas en 360px */
+.cuenta-table td:nth-child(3) {
+    min-width: 190px;
+}
+
+/* UI/UX REFACTOR: Área táctil mínima 44x44px en botón cerrar de modales */
+.modal-header .btn-close {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: -0.5rem -0.5rem -0.5rem auto;
+}
+
+.cuenta-empty-box {
+    background-color: var(--cine-surface);
+    border: 1px dashed var(--cine-border);
+    border-radius: 12px;
+}
+
+/* UI/UX REFACTOR: Cohesión visual en Mi Cuenta (Perfil Cinéfilo con rojo fundido + marca de agua Carrete + Tickets en Compras) */
+section[aria-labelledby="tituloPerfilCinefilo"].card {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            ellipse at 100% 0%,
+            rgba(200, 35, 51, 0.34) 0%,
+            rgba(200, 35, 51, 0.16) 28%,
+            rgba(200, 35, 51, 0.04) 54%,
+            transparent 76%
+        ),
+        var(--cine-surface) !important;
+    border-color: rgba(200, 35, 51, 0.34) !important;
+    border-radius: 12px !important;
+}
+
+    section[aria-labelledby="tituloPerfilCinefilo"].card::before {
+        content: "";
+        position: absolute;
+        top: -20px;
+        right: -14px;
+        width: 210px;
+        height: 210px;
+        pointer-events: none;
+        opacity: 0.40;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: contain;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' fill='none'%3E%3Ccircle cx='72' cy='52' r='40' stroke='%2316191E' stroke-width='2.4'/%3E%3Ccircle cx='72' cy='52' r='10' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='72' cy='28' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='72' cy='76' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='48' cy='52' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Ccircle cx='96' cy='52' r='8' stroke='%2316191E' stroke-width='2'/%3E%3Cpath d='M72 92H26' stroke='%2316191E' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+    }
+
+    section[aria-labelledby="tituloPerfilCinefilo"].card > * {
+        position: relative;
+        z-index: 1;
+    }
+
+section[aria-labelledby="tituloHistorialCompras"] article.card {
+    background:
+        linear-gradient(165deg, #232935 0%, var(--cine-surface) 60%) !important;
+    border-radius: 12px !important;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+    section[aria-labelledby="tituloHistorialCompras"] article.card:hover {
+        transform: translateY(-3px);
+        border-color: rgba(255, 255, 255, 0.28) !important;
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45) !important;
+    }
+
+    section[aria-labelledby="tituloHistorialCompras"] article.card .border-top {
+        border-top-style: dashed !important;
+        border-top-color: var(--cine-border) !important;
+        padding-top: 0.75rem !important;
+    }
+
+/* ==========================================================
+   UI/UX REFACTOR: ASISTENTE CHAT CINERAMA (CLAQUETA BOT + 60-30-10)
+   ========================================================== */
+@keyframes cineChatFloat {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-4px); }
+}
+
+@keyframes cineChatPulse {
+    0% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(200, 35, 51, 0.58); }
+    70% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 15px rgba(200, 35, 51, 0); }
+    100% { box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 0 0 rgba(200, 35, 51, 0); }
+}
+
+.cine-chat-fab-wrap {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 1040; /* Por encima del navbar (1020), por debajo de modales Bootstrap (1050/1055) */
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.cine-chat-fab-wrap.is-wxo-open {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px) scale(0.9);
+}
+
+.cine-chat-fab-tooltip {
+    background-color: #232833;
+    color: var(--cine-text);
+    border: 1px solid var(--cine-border-subtle);
+    border-radius: 10px;
+    padding: 0.45rem 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.2s ease, transform 0.2s ease, border-color 0.2s ease;
+}
+
+    .cine-chat-fab-tooltip:hover {
+        border-color: rgba(245, 197, 66, 0.45);
+        color: #ffffff;
+    }
+
+.cine-chat-fab-wrap.is-chat-open .cine-chat-fab-tooltip {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(8px);
+}
+
+.cine-chat-fab {
+    position: relative;
+    width: 70px;
+    height: 70px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #d92b3c, #a71d2a);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    animation: cineChatPulse 2.4s infinite;
+    transition: transform 0.22s ease, background 0.22s ease;
 }
 
     .cine-chat-fab:hover {
-        background-color: var(--cine-accent-hover);
-        color: #ffffff;
-        transform: translateY(-2px);
+        background: linear-gradient(145deg, #e03344, #961925);
+        transform: scale(1.07);
     }
+
+.cine-chat-fab-wrap.is-chat-open .cine-chat-fab {
+    animation: none;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.cine-clapper-svg {
+    width: 44px;
+    height: 44px;
+    animation: cineChatFloat 3s ease-in-out infinite;
+    overflow: visible;
+}
+
+.cine-clapper-top {
+    transform-origin: 14px 24px;
+    transition: transform 0.28s ease;
+}
+
+.cine-chat-fab:hover .cine-clapper-top,
+.cine-chat-fab:focus-visible .cine-clapper-top {
+    transform: rotate(-16deg);
+}
+
+.cine-chat-status-dot {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background-color: #4ade80;
+    border: 2px solid var(--cine-bg-base);
+    box-shadow: 0 0 6px rgba(74, 222, 128, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cine-chat-fab,
+    .cine-clapper-svg {
+        animation: none;
+    }
+}
 
 .cine-chat-panel {
     position: fixed;
-    bottom: 92px;
+    bottom: 108px;
     right: 24px;
     width: 390px;
     max-width: calc(100vw - 32px);
     height: 560px;
-    max-height: calc(100vh - 116px);
-    z-index: 1055;
+    max-height: calc(100vh - 130px);
+    z-index: 1040;
     display: none;
     flex-direction: column;
     background-color: var(--cine-surface);
@@ -571,12 +817,12 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .cine-chat-avatar {
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    background-color: rgba(200, 35, 51, 0.18);
-    border: 1px solid rgba(255, 107, 120, 0.45);
-    color: var(--cine-danger-text);
+    background: linear-gradient(145deg, #d92b3c, #a71d2a);
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    color: #ffffff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -769,16 +1015,32 @@ input[type="date"]::-webkit-calendar-picker-indicator {
     flex-shrink: 0;
 }
 
+@media (max-width: 575.98px) {
+    .cine-chat-fab-tooltip {
+        display: none;
+    }
+}
+
 @media (max-width: 480px) {
-    .cine-chat-fab {
+    .cine-chat-fab-wrap {
         bottom: 16px;
         right: 16px;
+    }
+
+    .cine-chat-fab {
+        width: 62px;
+        height: 62px;
+    }
+
+    .cine-clapper-svg {
+        width: 38px;
+        height: 38px;
     }
 
     .cine-chat-panel {
         left: 12px;
         right: 12px;
-        bottom: 82px;
+        bottom: 90px;
         width: auto;
         max-width: none;
         height: 70vh;
