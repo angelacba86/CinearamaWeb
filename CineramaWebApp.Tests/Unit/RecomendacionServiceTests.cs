@@ -379,5 +379,70 @@ namespace CineramaWebApp.Tests.Unit
             Assert.Contains("asientos=E10%2CE11", resp.Tarjetas[0].UrlAccion);
             Assert.Contains("Quedan pocas butacas", resp.Tarjetas[0].Descripcion);
         }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_CuandoUsuarioDiceEstoyEnLima_DebeFiltrarSoloPorLimaSinFallbackAOtrasCiudades()
+        {
+            _cineRepoMock.Setup(c => c.ListarCinesAsync(null))
+                .ReturnsAsync(new List<Models.Entities.Cine>
+                {
+                    new() { IdCine = 1, Nombre = "CINERAMA PACIFICO", Ciudad = "Lima" },
+                    new() { IdCine = 4, Nombre = "CINERAMA PIURA", Ciudad = "Piura" }
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(null, 1, null, null, null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>
+                {
+                    new()
+                    {
+                        IdPelicula = 1,
+                        Titulo = "Spider-Man: Un Nuevo Día",
+                        Genero = "Acción",
+                        DuracionMinutos = 145,
+                        Clasificacion = "14+",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(14).AddMinutes(30),
+                        NombreCine = "CINERAMA PACIFICO"
+                    }
+                });
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_pelicula",
+                Mensaje = "estoy en Lima, recomiéndame una película"
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Contains("Lima (CINERAMA PACIFICO)", resp.RespuestaTexto);
+            Assert.Single(resp.Tarjetas);
+            Assert.Contains("CINERAMA PACIFICO", resp.Tarjetas[0].Descripcion);
+            _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(null, 1, null, null, null), Times.Once);
+            _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(null, null, null, null, null), Times.Never);
+        }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_CuandoUsuarioTieneContextoCiudadLimaSinFunciones_NoDebeMostrarOtrasCiudades()
+        {
+            _cineRepoMock.Setup(c => c.ListarCinesAsync(null))
+                .ReturnsAsync(new List<Models.Entities.Cine>
+                {
+                    new() { IdCine = 1, Nombre = "CINERAMA PACIFICO", Ciudad = "Lima" },
+                    new() { IdCine = 3, Nombre = "CINERAMA CHIMBOTE", Ciudad = "Chimbote" }
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(null, 1, null, null, null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>());
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_pelicula",
+                Mensaje = "Recomiéndame una película\n[Contexto interno de sesión: ciudad=Lima]"
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Empty(resp.Tarjetas);
+            Assert.Contains("Lima (CINERAMA PACIFICO)", resp.RespuestaTexto);
+            _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(null, null, null, null, null), Times.Never);
+        }
     }
 }

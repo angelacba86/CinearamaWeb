@@ -46,7 +46,10 @@ namespace CineramaWebApp.Services
             if (ContieneAlguno(t, "horario", "funcion", "asiento", "butaca", "libre", "disponib", "hoy a las"))
                 return "horarios_hoy";
 
-            if (ContieneAlguno(t, "sede", "cine", "ubicacion", "direccion", "donde quedan", "lima", "pacifico", "minka"))
+            if (ContieneAlguno(t, "donde queda", "direccion", "ubicacion", "cuales son las sedes", "ver sedes", "que cines hay", "lista de sedes", "sedes de cinerama"))
+                return "consultar_sedes";
+
+            if (ContieneAlguno(t, "sede", "cine") && !ContieneAlguno(t, "recomiend", "pelicula", "ver hoy", "estreno", "horario", "funcion", "asiento", "butaca", "plan", "terror", "accion", "comedia", "drama", "animacion"))
                 return "consultar_sedes";
 
             if (ContieneAlguno(t, "yape", "plin", "tarjeta", "invitado", "pago", "maximo", "cuantas entradas", "como compro"))
@@ -100,6 +103,26 @@ namespace CineramaWebApp.Services
                 request.UserId = await _recomendacionRepository.ObtenerIdUsuarioPorEmailAsync(request.Email);
             }
 
+            // Extraer cineId o ciudad del contexto interno si vinieron incrustados en el mensaje
+            var matchCineId = !string.IsNullOrWhiteSpace(request.Mensaje)
+                ? Regex.Match(request.Mensaje, @"cineId\s*=\s*(\d+)", RegexOptions.IgnoreCase)
+                : Match.Empty;
+            if ((!request.CineId.HasValue || request.CineId.Value <= 0)
+                && matchCineId.Success
+                && int.TryParse(matchCineId.Groups[1].Value, out int parsedCineId)
+                && parsedCineId > 0)
+            {
+                request.CineId = parsedCineId;
+            }
+
+            var matchCiudad = !string.IsNullOrWhiteSpace(request.Mensaje)
+                ? Regex.Match(request.Mensaje, @"ciudad\s*=\s*([^,\]]+)", RegexOptions.IgnoreCase)
+                : Match.Empty;
+            if (string.IsNullOrWhiteSpace(request.Ciudad) && matchCiudad.Success)
+            {
+                request.Ciudad = matchCiudad.Groups[1].Value.Trim();
+            }
+
             PerfilCinefiloDTO? perfil = null;
             if (request.UserId.HasValue && request.UserId.Value > 0)
             {
@@ -119,22 +142,40 @@ namespace CineramaWebApp.Services
                 intent = "recomendar_asiento";
             }
 
+            // Resolver ubicación explícita (ciudad o sede mencionada en el mensaje o recibida desde el filtro web)
+            var ubicacion = await ResolverUbicacionAsync(request, mensajeSinContexto);
+            if (ubicacion.IdCineFiltro.HasValue)
+            {
+                request.CineId = ubicacion.IdCineFiltro.Value;
+            }
+            if (!string.IsNullOrWhiteSpace(ubicacion.CiudadFiltro))
+            {
+                request.Ciudad = ubicacion.CiudadFiltro;
+            }
+
+            // Si el usuario solo dijo su ciudad/sede (ej. "estoy en Lima") y cayó en saludo/consultar_sedes sin pedir otra cosa,
+            // pasar directo a recomendar películas en esa ciudad/sede.
+            if (ubicacion.EsExplicita && intent is "saludo")
+            {
+                intent = "recomendar_pelicula";
+            }
+
             return intent switch
             {
                 "recomendar_asiento" or "mejor_asiento" or "reserva_rapida" =>
-                    await ConstruirRecomendacionMejorAsientoAsync(request, perfil, saludoNombre, mensajeSinContexto),
+                    await ConstruirRecomendacionMejorAsientoAsync(request, perfil, saludoNombre, mensajeSinContexto, ubicacion),
 
                 "recomendar_pelicula" or "que_ver_hoy" or "estrenos_mi_gusto" =>
-                    await ConstruirRecomendacionPersonalizadaAsync(request, perfil, saludoNombre),
+                    await ConstruirRecomendacionPersonalizadaAsync(request, perfil, saludoNombre, ubicacion),
 
                 "buscar_por_genero" =>
-                    await ConstruirBusquedaPorGeneroAsync(request),
+                    await ConstruirBusquedaPorGeneroAsync(request, ubicacion),
 
                 "recomendar_por_plan" =>
-                    await ConstruirRecomendacionPorPlanAsync(request),
+                    await ConstruirRecomendacionPorPlanAsync(request, ubicacion),
 
                 "horarios_hoy" or "disponibilidad_sala" =>
-                    await ConstruirHorariosDisponiblesAsync(request),
+                    await ConstruirHorariosDisponiblesAsync(request, ubicacion),
 
                 "consultar_puntos" or "simular_descuento" or "como_canjear" =>
                     ConstruirConsultaPuntos(perfil, saludoNombre),
@@ -155,7 +196,8 @@ namespace CineramaWebApp.Services
         private async Task<WatsonWebhookResponseDTO> ConstruirRecomendacionPersonalizadaAsync(
             WatsonWebhookRequestDTO request,
             PerfilCinefiloDTO? perfil,
-            string saludoNombre)
+            string saludoNombre,
+            UbicacionFiltro ubicacion)
         {
             // Evitar que valores genéricos enviados por el LLM (ej. "favoritos", "todos") bloqueen el filtro SQL
             string? generoFiltro = LimpiarGeneroFiltro(request.Genero);
@@ -171,8 +213,9 @@ namespace CineramaWebApp.Services
                 idCine: idCine,
                 generoFiltro: generoFiltro)).ToList();
 
-            // Si la sede habitual no arrojó resultados, reintentar en todas las sedes conservando idUsuario
-            if (!recomendaciones.Any() && request.UserId.HasValue && request.UserId.Value > 0)
+            // Si la ubicación NO fue explícita en el mensaje/filtro y la sede habitual no arrojó resultados,
+            // reintentar en todas las sedes conservando idUsuario. Si SÍ pidió una ciudad/sede explícita, respetarla.
+            if (!recomendaciones.Any() && !ubicacion.EsExplicita && request.UserId.HasValue && request.UserId.Value > 0)
             {
                 recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
                     idUsuario: request.UserId,
@@ -200,8 +243,8 @@ namespace CineramaWebApp.Services
                         porGenero.AddRange(halladas);
                     }
 
-                    // Si en su sede habitual no hay funciones de esos géneros, buscar en cualquier sede
-                    if (!porGenero.Any() && idCine.HasValue)
+                    // Si en su sede habitual no hay funciones de esos géneros (y no fijó ciudad explícita), buscar en cualquier sede
+                    if (!porGenero.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                     {
                         foreach (var fav in generosFavoritos)
                         {
@@ -228,13 +271,13 @@ namespace CineramaWebApp.Services
                 else
                 {
                     sinCoincidenciasFavoritos = true;
-                    if (!recomendaciones.Any())
+                    if (!recomendaciones.Any() && !ubicacion.EsExplicita)
                     {
                         recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync()).ToList();
                     }
                 }
             }
-            else if (!recomendaciones.Any())
+            else if (!recomendaciones.Any() && !ubicacion.EsExplicita)
             {
                 recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync()).ToList();
             }
@@ -259,26 +302,31 @@ namespace CineramaWebApp.Services
 
             bool esInvitado = perfil == null;
             bool pidioSusGustos = ContieneAlguno(Normalizar(request.Mensaje), "mis gustos", "mi gusto", "favorit", "preferencia", "perfil");
+            string sufijoUbicacion = ubicacion.EsExplicita && !string.IsNullOrWhiteSpace(ubicacion.EtiquetaTexto)
+                ? $" en {ubicacion.EtiquetaTexto}"
+                : "";
 
             string etiquetasPerfil = string.Join(", ", generosFavoritos);
             string textoRespuesta;
             if (!recomendaciones.Any())
             {
-                textoRespuesta = $"{saludoNombre}, por ahora no encontré funciones con asientos disponibles, pero puedes explorar toda nuestra cartelera.";
+                textoRespuesta = ubicacion.EsExplicita && !string.IsNullOrWhiteSpace(ubicacion.EtiquetaTexto)
+                    ? $"{saludoNombre}, por ahora no encontré funciones con asientos disponibles en {ubicacion.EtiquetaTexto}, pero puedes explorar toda nuestra cartelera."
+                    : $"{saludoNombre}, por ahora no encontré funciones con asientos disponibles, pero puedes explorar toda nuestra cartelera.";
             }
             else if (esInvitado)
             {
                 textoRespuesta = pidioSusGustos
-                    ? "Hola, aún no has iniciado sesión para leer tus gustos guardados, pero aquí tienes las películas más populares con funciones disponibles ahora. Si inicias sesión, puedo recomendarte según tu perfil, o dime qué género prefieres:"
-                    : "Hola, aquí tienes las películas más populares en cartelera con funciones disponibles:";
+                    ? $"Hola, aún no has iniciado sesión para leer tus gustos guardados, pero aquí tienes las películas más populares con funciones disponibles{sufijoUbicacion}. Si inicias sesión, puedo recomendarte según tu perfil, o dime qué género prefieres:"
+                    : $"Hola, aquí tienes las películas más populares en cartelera con funciones disponibles{sufijoUbicacion}:";
             }
             else if (sinCoincidenciasFavoritos)
             {
-                textoRespuesta = $"{saludoNombre}, por el momento no tenemos funciones disponibles de tus géneros de perfil ({etiquetasPerfil}), pero estas son otras opciones destacadas en cartelera:";
+                textoRespuesta = $"{saludoNombre}, por el momento no tenemos funciones disponibles{sufijoUbicacion} de tus géneros de perfil ({etiquetasPerfil}), pero estas son otras opciones destacadas en cartelera:";
             }
             else
             {
-                textoRespuesta = $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{contextoPerfil}:";
+                textoRespuesta = $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{sufijoUbicacion}{contextoPerfil}:";
             }
 
             bool haySalaConPocas = recomendaciones.Any(p =>
@@ -315,7 +363,9 @@ namespace CineramaWebApp.Services
             return respuesta;
         }
 
-        private async Task<WatsonWebhookResponseDTO> ConstruirBusquedaPorGeneroAsync(WatsonWebhookRequestDTO request)
+        private async Task<WatsonWebhookResponseDTO> ConstruirBusquedaPorGeneroAsync(
+            WatsonWebhookRequestDTO request,
+            UbicacionFiltro ubicacion)
         {
             var genero = !string.IsNullOrWhiteSpace(request.Genero)
                 ? request.Genero
@@ -331,12 +381,16 @@ namespace CineramaWebApp.Services
                 && p.AsientosLibresProximaFuncion.Value > 0
                 && p.AsientosLibresProximaFuncion.Value <= UmbralPocasButacas);
 
+            string sufijoUbicacion = ubicacion.EsExplicita && !string.IsNullOrWhiteSpace(ubicacion.EtiquetaTexto)
+                ? $" en {ubicacion.EtiquetaTexto}"
+                : "";
+
             var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "buscar_por_genero",
                 RespuestaTexto = peliculas.Any()
-                    ? $"Estas son las películas de {genero} disponibles en cartelera:{(hayPocasPorGenero ? " ¡Atención, en alguna función ya quedan pocas butacas!" : "")}"
-                    : $"Por el momento no tenemos funciones disponibles de {genero}, pero te invito a explorar otros estrenos en cartelera.",
+                    ? $"Estas son las películas de {genero} disponibles en cartelera{sufijoUbicacion}:{(hayPocasPorGenero ? " ¡Atención, en alguna función ya quedan pocas butacas!" : "")}"
+                    : $"Por el momento no tenemos funciones disponibles de {genero}{sufijoUbicacion}, pero te invito a explorar otros estrenos en cartelera.",
                 SugerenciasRapidas = new List<string> { "Recomiéndame el mejor asiento", "Recomiéndame una película", "Plan en familia", "Horarios disponibles hoy" }
             };
 
@@ -356,7 +410,9 @@ namespace CineramaWebApp.Services
             return resp;
         }
 
-        private async Task<WatsonWebhookResponseDTO> ConstruirRecomendacionPorPlanAsync(WatsonWebhookRequestDTO request)
+        private async Task<WatsonWebhookResponseDTO> ConstruirRecomendacionPorPlanAsync(
+            WatsonWebhookRequestDTO request,
+            UbicacionFiltro ubicacion)
         {
             var texto = Normalizar(request.Plan ?? request.Mensaje);
             string? clasificacion = null;
@@ -387,8 +443,8 @@ namespace CineramaWebApp.Services
                 clasificacionFiltro: clasificacion,
                 duracionMax: duracionMax)).ToList();
 
-            // Si filtró por sede y no hubo resultados, reintentar en todas las sedes manteniendo el filtro del plan
-            if (!peliculas.Any() && request.CineId.HasValue)
+            // Si filtró por sede habitual (no explícita) y no hubo resultados, reintentar en todas las sedes manteniendo el filtro del plan
+            if (!peliculas.Any() && request.CineId.HasValue && !ubicacion.EsExplicita)
             {
                 peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                     idUsuario: request.UserId,
@@ -402,13 +458,16 @@ namespace CineramaWebApp.Services
                 p.AsientosLibresProximaFuncion.HasValue
                 && p.AsientosLibresProximaFuncion.Value > 0
                 && p.AsientosLibresProximaFuncion.Value <= UmbralPocasButacas);
+            string sufijoUbicacion = ubicacion.EsExplicita && !string.IsNullOrWhiteSpace(ubicacion.EtiquetaTexto)
+                ? $" en {ubicacion.EtiquetaTexto}"
+                : "";
 
             var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "recomendar_por_plan",
                 RespuestaTexto = peliculas.Any()
-                    ? $"¡Buen plan! Para {etiquetaPlan} te sugiero estas opciones:{(hayPocasPorPlan ? " ¡Ojo, en alguna sala ya quedan pocas butacas!" : "")}"
-                    : $"Por el momento no encontré funciones con asientos disponibles para {etiquetaPlan}, pero puedes revisar toda la cartelera.",
+                    ? $"¡Buen plan! Para {etiquetaPlan}{sufijoUbicacion} te sugiero estas opciones:{(hayPocasPorPlan ? " ¡Ojo, en alguna sala ya quedan pocas butacas!" : "")}"
+                    : $"Por el momento no encontré funciones con asientos disponibles{sufijoUbicacion} para {etiquetaPlan}, pero puedes revisar toda la cartelera.",
                 SugerenciasRapidas = esLogueado
                     ? new List<string> { "Recomiéndame el mejor asiento", "Horarios disponibles hoy", "Recomiéndame según mis gustos", "Mis puntos" }
                     : new List<string> { "Recomiéndame el mejor asiento", "Horarios disponibles hoy", "Recomiéndame una película", "Acción" }
@@ -430,7 +489,9 @@ namespace CineramaWebApp.Services
             return resp;
         }
 
-        private async Task<WatsonWebhookResponseDTO> ConstruirHorariosDisponiblesAsync(WatsonWebhookRequestDTO request)
+        private async Task<WatsonWebhookResponseDTO> ConstruirHorariosDisponiblesAsync(
+            WatsonWebhookRequestDTO request,
+            UbicacionFiltro ubicacion)
         {
             var horarios = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
                 tituloFiltro: request.TituloPelicula,
@@ -439,6 +500,9 @@ namespace CineramaWebApp.Services
                 .ToList();
 
             bool hayPocasButacas = horarios.Any(h => h.AsientosLibres <= UmbralPocasButacas);
+            string sufijoUbicacion = ubicacion.EsExplicita && !string.IsNullOrWhiteSpace(ubicacion.EtiquetaTexto)
+                ? $" en {ubicacion.EtiquetaTexto}"
+                : "";
             string avisoPocas = hayPocasButacas
                 ? " ⚠️ ¡Atención! En las salas marcadas ya quedan pocas butacas disponibles, te sugiero reservar pronto:"
                 : ":";
@@ -447,8 +511,8 @@ namespace CineramaWebApp.Services
             {
                 IntentDetectado = "horarios_hoy",
                 RespuestaTexto = horarios.Any()
-                    ? $"Estas son las próximas funciones con disponibilidad real de asientos{avisoPocas}"
-                    : "No encontré funciones próximas con butacas libres para ese filtro. Revisa toda la cartelera para ver otros días.",
+                    ? $"Estas son las próximas funciones con disponibilidad real de asientos{sufijoUbicacion}{avisoPocas}"
+                    : $"No encontré funciones próximas con butacas libres{sufijoUbicacion} para ese filtro. Revisa toda la cartelera para ver otros días.",
                 SugerenciasRapidas = new List<string> { "Recomiéndame el mejor asiento", "Recomiéndame una película", "Ver sedes", "Mis puntos" }
             };
 
@@ -477,7 +541,8 @@ namespace CineramaWebApp.Services
             WatsonWebhookRequestDTO request,
             PerfilCinefiloDTO? perfil,
             string saludoNombre,
-            string mensajeSinContexto)
+            string mensajeSinContexto,
+            UbicacionFiltro ubicacion)
         {
             int cantidad = ExtraerCantidadAsientos(mensajeSinContexto);
             int? idCine = request.CineId ?? perfil?.SedeHabitual;
@@ -496,7 +561,7 @@ namespace CineramaWebApp.Services
                     .Where(h => h.AsientosLibres >= cantidad)
                     .ToList();
 
-                if (!horariosCandidatos.Any() && idCine.HasValue)
+                if (!horariosCandidatos.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                 {
                     horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
                         tituloFiltro: tituloExplicito,
@@ -518,7 +583,7 @@ namespace CineramaWebApp.Services
                     idCine: idCine,
                     generoFiltro: LimpiarGeneroFiltro(request.Genero))).ToList();
 
-                if (!recomendadas.Any() && idCine.HasValue)
+                if (!recomendadas.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                 {
                     recomendadas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                         idUsuario: request.UserId,
@@ -545,7 +610,7 @@ namespace CineramaWebApp.Services
                         .Where(h => h.AsientosLibres >= cantidad)
                         .ToList();
 
-                    if (!horariosCandidatos.Any() && idCine.HasValue)
+                    if (!horariosCandidatos.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                     {
                         horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
                             tituloFiltro: mejorPelicula.Titulo,
@@ -563,7 +628,7 @@ namespace CineramaWebApp.Services
                         .Where(h => h.AsientosLibres >= cantidad)
                         .ToList();
 
-                    if (!horariosCandidatos.Any() && idCine.HasValue)
+                    if (!horariosCandidatos.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                     {
                         horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync())
                             .Where(h => h.AsientosLibres >= cantidad)
@@ -1198,6 +1263,75 @@ namespace CineramaWebApp.Services
             if (textoNormalizado.Contains("risa") || textoNormalizado.Contains("gracios")) return "Comedia";
             if (textoNormalizado.Contains("sci-fi") || textoNormalizado.Contains("espacio")) return "Ciencia Ficción";
             return null;
+        }
+
+        private sealed record UbicacionFiltro(int? IdCineFiltro, string? CiudadFiltro, string? EtiquetaTexto, bool EsExplicita);
+
+        private async Task<UbicacionFiltro> ResolverUbicacionAsync(WatsonWebhookRequestDTO request, string mensajeSinContexto)
+        {
+            var cines = (await _cineRepository.ListarCinesAsync(null)).ToList();
+            var t = Normalizar(mensajeSinContexto);
+
+            if (cines.Any() && !string.IsNullOrWhiteSpace(t))
+            {
+                // 1. Buscar coincidencia explícita por nombre de sede (ej. "Pacífico", "Minka", "Sol", "Megaplaza")
+                foreach (var cine in cines)
+                {
+                    var nombreNorm = Normalizar(cine.Nombre);
+                    var nombreCorto = nombreNorm.Replace("cinerama", "").Trim();
+
+                    if (!string.IsNullOrWhiteSpace(nombreCorto)
+                        && Regex.IsMatch(t, $@"\b{Regex.Escape(nombreCorto)}\b"))
+                    {
+                        string etiqueta = !string.IsNullOrWhiteSpace(cine.Ciudad)
+                            ? $"{cine.Ciudad} ({cine.Nombre})"
+                            : cine.Nombre;
+                        return new UbicacionFiltro(cine.IdCine, cine.Ciudad, etiqueta, true);
+                    }
+                }
+
+                // 2. Buscar coincidencia explícita por ciudad (ej. "estoy en Lima", "en Piura", "Cusco")
+                var ciudades = cines
+                    .Where(c => !string.IsNullOrWhiteSpace(c.Ciudad))
+                    .GroupBy(c => c.Ciudad, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                foreach (var grupo in ciudades)
+                {
+                    var ciudadNorm = Normalizar(grupo.Key);
+                    if (Regex.IsMatch(t, $@"\b{Regex.Escape(ciudadNorm)}\b"))
+                    {
+                        var sedePrincipal = grupo.First();
+                        string etiqueta = grupo.Count() == 1
+                            ? $"{grupo.Key} ({sedePrincipal.Nombre})"
+                            : grupo.Key;
+                        return new UbicacionFiltro(sedePrincipal.IdCine, grupo.Key, etiqueta, true);
+                    }
+                }
+            }
+
+            // 3. Si no mencionó ciudad/sede en el mensaje, revisar si vino CineId o Ciudad desde el filtro de la web / Watson
+            if (request.CineId.HasValue && request.CineId.Value > 0)
+            {
+                var cine = cines.FirstOrDefault(c => c.IdCine == request.CineId.Value);
+                string? etiqueta = cine != null
+                    ? (!string.IsNullOrWhiteSpace(cine.Ciudad) ? $"{cine.Ciudad} ({cine.Nombre})" : cine.Nombre)
+                    : null;
+                return new UbicacionFiltro(request.CineId.Value, cine?.Ciudad ?? request.Ciudad, etiqueta, true);
+            }
+
+            if (!string.IsNullOrWhiteSpace(request.Ciudad))
+            {
+                var ciudadReqNorm = Normalizar(request.Ciudad);
+                var sedeCiudad = cines.FirstOrDefault(c => Normalizar(c.Ciudad) == ciudadReqNorm);
+                if (sedeCiudad != null)
+                {
+                    return new UbicacionFiltro(sedeCiudad.IdCine, sedeCiudad.Ciudad, $"{sedeCiudad.Ciudad} ({sedeCiudad.Nombre})", true);
+                }
+                return new UbicacionFiltro(null, request.Ciudad.Trim(), request.Ciudad.Trim(), true);
+            }
+
+            return new UbicacionFiltro(null, null, null, false);
         }
 
         private static bool ContieneAlguno(string texto, params string[] palabras)

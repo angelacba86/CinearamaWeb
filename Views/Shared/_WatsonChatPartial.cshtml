@@ -127,15 +127,40 @@
                         });
                     }
 
-                    // Inyectar contexto de usuario autenticado (userId y email) en cada envío a IBM watsonx Orchestrate
-                    if (CINE_USER_ID && instance && typeof instance.on === "function") {
+                    // Inyectar contexto de sesión (userId/email) y filtro activo de ubicación (cineId/ciudad del navbar)
+                    if (instance && typeof instance.on === "function") {
+                        const obtenerUbicacionActivaWeb = function () {
+                            const params = new URLSearchParams(window.location.search);
+                            const selCine = document.getElementById("selectCine")?.value || params.get("idCine") || "";
+                            const selCiudad = document.getElementById("selectCiudad")?.value || params.get("ciudad") || "";
+                            return {
+                                cineId: selCine && parseInt(selCine, 10) > 0 ? parseInt(selCine, 10) : null,
+                                ciudad: selCiudad ? selCiudad.trim() : ""
+                            };
+                        };
+
                         const preSendHandler = function (event) {
                             try {
-                                const ctxObj = {
-                                    userId: parseInt(CINE_USER_ID, 10),
-                                    email: CINE_USER_EMAIL,
-                                    nombre: CINE_USER_NAME
-                                };
+                                const ubicacion = obtenerUbicacionActivaWeb();
+                                const ctxObj = {};
+                                const partesContexto = [];
+
+                                if (CINE_USER_ID) {
+                                    ctxObj.userId = parseInt(CINE_USER_ID, 10);
+                                    ctxObj.email = CINE_USER_EMAIL;
+                                    ctxObj.nombre = CINE_USER_NAME;
+                                    partesContexto.push(`userId=${CINE_USER_ID}`, `email=${CINE_USER_EMAIL}`);
+                                }
+                                if (ubicacion.cineId) {
+                                    ctxObj.cineId = ubicacion.cineId;
+                                    partesContexto.push(`cineId=${ubicacion.cineId}`);
+                                }
+                                if (ubicacion.ciudad) {
+                                    ctxObj.ciudad = ubicacion.ciudad;
+                                    partesContexto.push(`ciudad=${ubicacion.ciudad}`);
+                                }
+
+                                if (partesContexto.length === 0) return;
 
                                 if (event?.message) {
                                     event.message.context = Object.assign({}, event.message.context, ctxObj, {
@@ -145,7 +170,7 @@
                                     event.context = Object.assign({}, event.context, ctxObj);
                                 }
 
-                                const sufijoContexto = `\n[Contexto interno de sesión: userId=${CINE_USER_ID}, email=${CINE_USER_EMAIL}]`;
+                                const sufijoContexto = `\n[Contexto interno de sesión: ${partesContexto.join(", ")}]`;
 
                                 // Ruta oficial de IBM watsonx Orchestrate: event.message.message.content
                                 if (event?.message?.message && typeof event.message.message.content === "string") {
@@ -382,7 +407,18 @@ else
         }
 
         async function consultarAsistente(payload) {
-            ultimoPayloadChat = payload;
+            const params = new URLSearchParams(window.location.search);
+            const selCine = document.getElementById("selectCine")?.value || params.get("idCine") || "";
+            const selCiudad = document.getElementById("selectCiudad")?.value || params.get("ciudad") || "";
+            const payloadFinal = Object.assign({}, payload);
+            if (!payloadFinal.CineId && selCine && parseInt(selCine, 10) > 0) {
+                payloadFinal.CineId = parseInt(selCine, 10);
+            }
+            if (!payloadFinal.Ciudad && selCiudad) {
+                payloadFinal.Ciudad = selCiudad.trim();
+            }
+
+            ultimoPayloadChat = payloadFinal;
             setEstadoEnvioChat(true);
 
             const body = document.getElementById("cineramaChatBody");
@@ -396,7 +432,7 @@ else
                 const res = await fetch("/api/watson/chat", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payloadFinal)
                 });
                 if (!res.ok) throw new Error("HTTP " + res.status);
                 const data = await res.json();

@@ -64,6 +64,7 @@ namespace CineramaWebApp.Models.DTOs
         public int? UserId { get; set; }
         public string? Email { get; set; }
         public int? CineId { get; set; }
+        public string? Ciudad { get; set; }
         public string? Genero { get; set; }
         public string? TituloPelicula { get; set; }
         public string? Plan { get; set; } // ninos | pareja | corta | terror
