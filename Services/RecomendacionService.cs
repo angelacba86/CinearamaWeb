@@ -202,6 +202,7 @@ namespace CineramaWebApp.Services
             // Evitar que valores genéricos enviados por el LLM (ej. "favoritos", "todos") bloqueen el filtro SQL
             string? generoFiltro = LimpiarGeneroFiltro(request.Genero);
             int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            int? idCineEnlace = idCine;
             var generosFavoritos = ExtraerListaGeneros(perfil?.GenerosPreferidos)
                 .Concat(ExtraerListaGeneros(perfil?.GenerosDescubiertos))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -217,6 +218,7 @@ namespace CineramaWebApp.Services
             // reintentar en todas las sedes conservando idUsuario. Si SÍ pidió una ciudad/sede explícita, respetarla.
             if (!recomendaciones.Any() && !ubicacion.EsExplicita && request.UserId.HasValue && request.UserId.Value > 0)
             {
+                idCineEnlace = null;
                 recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync(
                     idUsuario: request.UserId,
                     generoFiltro: generoFiltro)).ToList();
@@ -246,6 +248,7 @@ namespace CineramaWebApp.Services
                     // Si en su sede habitual no hay funciones de esos géneros (y no fijó ciudad explícita), buscar en cualquier sede
                     if (!porGenero.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                     {
+                        idCineEnlace = null;
                         foreach (var fav in generosFavoritos)
                         {
                             var halladas = await _recomendacionRepository.RecomendarPeliculasAsync(
@@ -273,12 +276,14 @@ namespace CineramaWebApp.Services
                     sinCoincidenciasFavoritos = true;
                     if (!recomendaciones.Any() && !ubicacion.EsExplicita)
                     {
+                        idCineEnlace = null;
                         recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync()).ToList();
                     }
                 }
             }
             else if (!recomendaciones.Any() && !ubicacion.EsExplicita)
             {
+                idCineEnlace = null;
                 recomendaciones = (await _recomendacionRepository.RecomendarPeliculasAsync()).ToList();
             }
 
@@ -356,7 +361,7 @@ namespace CineramaWebApp.Services
                     Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
-                    UrlAccion = $"/Cartelera/Detalle/{p.IdPelicula}"
+                    UrlAccion = ConstruirUrlDetallePelicula(p.IdPelicula, idCineEnlace, ubicacion.CiudadFiltro)
                 });
             }
 
@@ -403,7 +408,7 @@ namespace CineramaWebApp.Services
                     Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
-                    UrlAccion = $"/Cartelera/Detalle/{p.IdPelicula}"
+                    UrlAccion = ConstruirUrlDetallePelicula(p.IdPelicula, request.CineId, ubicacion.CiudadFiltro)
                 });
             }
 
@@ -436,6 +441,7 @@ namespace CineramaWebApp.Services
                 etiquetaPlan = "un plan en pareja";
             }
 
+            int? idCineEnlace = request.CineId;
             var peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                 idUsuario: request.UserId,
                 idCine: request.CineId,
@@ -446,6 +452,7 @@ namespace CineramaWebApp.Services
             // Si filtró por sede habitual (no explícita) y no hubo resultados, reintentar en todas las sedes manteniendo el filtro del plan
             if (!peliculas.Any() && request.CineId.HasValue && !ubicacion.EsExplicita)
             {
+                idCineEnlace = null;
                 peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                     idUsuario: request.UserId,
                     generoFiltro: genero,
@@ -482,7 +489,7 @@ namespace CineramaWebApp.Services
                     Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
-                    UrlAccion = $"/Cartelera/Detalle/{p.IdPelicula}"
+                    UrlAccion = ConstruirUrlDetallePelicula(p.IdPelicula, idCineEnlace, ubicacion.CiudadFiltro)
                 });
             }
 
@@ -1332,6 +1339,18 @@ namespace CineramaWebApp.Services
             }
 
             return new UbicacionFiltro(null, null, null, false);
+        }
+
+        private static string ConstruirUrlDetallePelicula(int idPelicula, int? idCine, string? ciudad)
+        {
+            if (idCine.HasValue && idCine.Value > 0)
+            {
+                return !string.IsNullOrWhiteSpace(ciudad)
+                    ? $"/Cartelera/Detalle/{idPelicula}?idCine={idCine.Value}&ciudad={Uri.EscapeDataString(ciudad)}"
+                    : $"/Cartelera/Detalle/{idPelicula}?idCine={idCine.Value}";
+            }
+
+            return $"/Cartelera/Detalle/{idPelicula}";
         }
 
         private static bool ContieneAlguno(string texto, params string[] palabras)

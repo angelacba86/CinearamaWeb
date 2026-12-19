@@ -416,6 +416,7 @@ namespace CineramaWebApp.Tests.Unit
             Assert.Contains("Lima (CINERAMA PACIFICO)", resp.RespuestaTexto);
             Assert.Single(resp.Tarjetas);
             Assert.Contains("CINERAMA PACIFICO", resp.Tarjetas[0].Descripcion);
+            Assert.Equal("/Cartelera/Detalle/1?idCine=1&ciudad=Lima", resp.Tarjetas[0].UrlAccion);
             _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(null, 1, null, null, null), Times.Once);
             _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(null, null, null, null, null), Times.Never);
         }
