@@ -285,5 +285,99 @@ namespace CineramaWebApp.Tests.Unit
             Assert.Contains(resp.Tarjetas, t => t.Titulo == "La Caja del Demonio");
             Assert.Contains(resp.Tarjetas, t => t.Titulo == "Dune: Parte Dos");
         }
+
+        [Fact]
+        public void SugerirMejoresAsientos_SalaVacia8x20_DebeElegirCentroFilaE()
+        {
+            var mapa = new List<AsientoMapaDTO>();
+            int id = 1;
+            foreach (var fila in new[] { "A", "B", "C", "D", "E", "F", "G", "H" })
+            {
+                for (int num = 1; num <= 20; num++)
+                {
+                    mapa.Add(new AsientoMapaDTO { IdAsiento = id++, Fila = fila, Numero = num, Ocupado = false });
+                }
+            }
+
+            var (asientos, contiguos, _) = RecomendacionService.SugerirMejoresAsientos(mapa, 2);
+
+            Assert.True(contiguos);
+            Assert.Equal(2, asientos.Count);
+            Assert.All(asientos, a => Assert.Equal("E", a.Fila));
+            Assert.Equal(new[] { 10, 11 }, asientos.Select(a => a.Numero).ToArray());
+        }
+
+        [Fact]
+        public void SugerirMejoresAsientos_CentroOcupado_DebeEsquivarYBuscarContiguosCercanos()
+        {
+            var mapa = new List<AsientoMapaDTO>();
+            int id = 1;
+            foreach (var fila in new[] { "A", "B", "C", "D", "E", "F", "G", "H" })
+            {
+                for (int num = 1; num <= 20; num++)
+                {
+                    bool ocupado = fila == "E" && (num == 10 || num == 11);
+                    mapa.Add(new AsientoMapaDTO { IdAsiento = id++, Fila = fila, Numero = num, Ocupado = ocupado });
+                }
+            }
+
+            var (asientos, contiguos, _) = RecomendacionService.SugerirMejoresAsientos(mapa, 2);
+
+            Assert.True(contiguos);
+            Assert.Equal(2, asientos.Count);
+            Assert.DoesNotContain(asientos, a => a.Fila == "E" && (a.Numero == 10 || a.Numero == 11));
+        }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_MejorAsientoYSalaConPocasButacas_DebeRetornarLinkPreseleccionadoYAviso()
+        {
+            var carteleraMock = new Mock<ICarteleraRepository>();
+            var svc = new RecomendacionService(_recRepoMock.Object, _cineRepoMock.Object, carteleraMock.Object);
+
+            _recRepoMock.Setup(r => r.ObtenerHorariosDisponiblesHoyAsync("Spider-Man", null))
+                .ReturnsAsync(new List<HorarioDisponibleDTO>
+                {
+                    new()
+                    {
+                        IdFuncion = 55,
+                        IdPelicula = 1,
+                        Titulo = "Spider-Man: Un Nuevo Día",
+                        Cine = "CINERAMA PACIFICO",
+                        Ciudad = "Lima",
+                        NumeroSala = 2,
+                        Horario = DateTime.Today.AddHours(20),
+                        PrecioUnitario = 23.00m,
+                        AsientosLibres = 8
+                    }
+                });
+
+            // Sala con solo 8 asientos libres (E9..E16 libres, resto ocupados)
+            var mapa = new List<AsientoMapaDTO>();
+            int id = 1;
+            foreach (var fila in new[] { "A", "B", "C", "D", "E", "F", "G", "H" })
+            {
+                for (int num = 1; num <= 20; num++)
+                {
+                    bool libre = fila == "E" && num >= 9 && num <= 16;
+                    mapa.Add(new AsientoMapaDTO { IdAsiento = id++, Fila = fila, Numero = num, Ocupado = !libre });
+                }
+            }
+            carteleraMock.Setup(c => c.ObtenerMapaAsientosAsync(55)).ReturnsAsync(mapa);
+
+            // Incluso si Watson envió intent = "horarios_hoy", el mensaje pide mejores asientos
+            var resp = await svc.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "horarios_hoy",
+                Mensaje = "Recomiéndame 2 mejores asientos para Spider-Man"
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Equal("recomendar_asiento", resp.IntentDetectado);
+            Assert.Contains("E-10, E-11", resp.RespuestaTexto);
+            Assert.Contains("quedan pocas butacas", resp.RespuestaTexto, StringComparison.OrdinalIgnoreCase);
+            Assert.Single(resp.Tarjetas);
+            Assert.Contains("asientos=E10%2CE11", resp.Tarjetas[0].UrlAccion);
+            Assert.Contains("Quedan pocas butacas", resp.Tarjetas[0].Descripcion);
+        }
     }
 }

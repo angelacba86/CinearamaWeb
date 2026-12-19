@@ -55,15 +55,43 @@
                 <i class="bi bi-display text-danger me-2"></i>Sala @grupoSala.Key
             </h6>
 
-            <div class="d-flex flex-wrap gap-2">
+            <div class="d-flex flex-wrap gap-2 align-items-stretch">
                 @foreach (var fn in grupoSala)
                 {
-                    <a asp-controller="Venta"
-                       asp-action="SeleccionarAsiento"
-                       asp-route-idFuncion="@fn.IdFuncion"
-                       class="btn rounded-pill px-4 py-2 pildora-horario shadow-sm">
-                        @fn.FechaHora.ToString("HH:mm")
-                    </a>
+                    bool agotada = fn.AsientosLibres.HasValue && fn.AsientosLibres.Value <= 0;
+                    bool quedanPocas = fn.AsientosLibres.HasValue && fn.AsientosLibres.Value > 0 && fn.AsientosLibres.Value <= 15;
+
+                    if (agotada)
+                    {
+                        <span class="btn rounded-3 px-3 py-2 pildora-horario pildora-horario-agotada disabled"
+                              aria-disabled="true"
+                              title="Función sin asientos disponibles">
+                            <span class="d-block fw-bold text-decoration-line-through">@fn.FechaHora.ToString("HH:mm")</span>
+                            <span class="badge-estado-sala badge-sala-agotada">Agotado</span>
+                        </span>
+                    }
+                    else if (quedanPocas)
+                    {
+                        <a asp-controller="Venta"
+                           asp-action="SeleccionarAsiento"
+                           asp-route-idFuncion="@fn.IdFuncion"
+                           class="btn rounded-3 px-3 py-2 pildora-horario pildora-horario-pocas shadow-sm"
+                           title="¡Quedan solo @fn.AsientosLibres butacas disponibles en esta sala!">
+                            <span class="d-block fw-bold">@fn.FechaHora.ToString("HH:mm")</span>
+                            <span class="badge-estado-sala badge-sala-pocas">
+                                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>@(fn.AsientosLibres == 1 ? "¡Última 1!" : $"¡Quedan pocas! ({fn.AsientosLibres})")
+                            </span>
+                        </a>
+                    }
+                    else
+                    {
+                        <a asp-controller="Venta"
+                           asp-action="SeleccionarAsiento"
+                           asp-route-idFuncion="@fn.IdFuncion"
+                           class="btn rounded-pill px-4 py-2 pildora-horario shadow-sm d-inline-flex align-items-center">
+                            @fn.FechaHora.ToString("HH:mm")
+                        </a>
+                    }
                 }
             </div>
         </div>

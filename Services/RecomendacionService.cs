@@ -6,8 +6,11 @@ namespace CineramaWebApp.Services
 {
     public class RecomendacionService : IRecomendacionService
     {
+        public const int UmbralPocasButacas = 15;
+
         private readonly IRecomendacionRepository _recomendacionRepository;
         private readonly ICineRepository _cineRepository;
+        private readonly ICarteleraRepository? _carteleraRepository;
 
         private static readonly string[] GenerosConocidos =
         {
@@ -17,16 +20,22 @@ namespace CineramaWebApp.Services
 
         public RecomendacionService(
             IRecomendacionRepository recomendacionRepository,
-            ICineRepository cineRepository)
+            ICineRepository cineRepository,
+            ICarteleraRepository? carteleraRepository = null)
         {
             _recomendacionRepository = recomendacionRepository;
             _cineRepository = cineRepository;
+            _carteleraRepository = carteleraRepository;
         }
 
         public string DetectarIntencionLocal(string? texto)
         {
-            var t = Normalizar(texto);
+            var limpio = LimpiarContextoDeMensaje(texto);
+            var t = Normalizar(limpio);
             if (string.IsNullOrWhiteSpace(t)) return "saludo";
+
+            if (EsSolicitudMejorAsiento(limpio))
+                return "recomendar_asiento";
 
             if (ContieneAlguno(t, "boleto", "entrada", "ticket", "pdf", "qr", "ultima compra", "mi compra"))
                 return "mi_ultimo_boleto";
@@ -101,8 +110,20 @@ namespace CineramaWebApp.Services
                 ? $"Hola {perfil.PrimerNombre.Split(' ')[0]}"
                 : "Hola";
 
+            // Si el mensaje del usuario pide explícitamente recomendar el mejor asiento o pre-seleccionar butacas,
+            // atenderlo directo aunque IBM watsonx Orchestrate haya enviado otra intención del catálogo actual.
+            var mensajeSinContexto = LimpiarContextoDeMensaje(request.Mensaje);
+            if (intent is not ("recomendar_asiento" or "mejor_asiento" or "reserva_rapida")
+                && EsSolicitudMejorAsiento(mensajeSinContexto))
+            {
+                intent = "recomendar_asiento";
+            }
+
             return intent switch
             {
+                "recomendar_asiento" or "mejor_asiento" or "reserva_rapida" =>
+                    await ConstruirRecomendacionMejorAsientoAsync(request, perfil, saludoNombre, mensajeSinContexto),
+
                 "recomendar_pelicula" or "que_ver_hoy" or "estrenos_mi_gusto" =>
                     await ConstruirRecomendacionPersonalizadaAsync(request, perfil, saludoNombre),
 
@@ -260,13 +281,22 @@ namespace CineramaWebApp.Services
                 textoRespuesta = $"{saludoNombre}, aquí tienes mis mejores recomendaciones en cartelera{contextoPerfil}:";
             }
 
+            bool haySalaConPocas = recomendaciones.Any(p =>
+                p.AsientosLibresProximaFuncion.HasValue
+                && p.AsientosLibresProximaFuncion.Value > 0
+                && p.AsientosLibresProximaFuncion.Value <= UmbralPocasButacas);
+            if (haySalaConPocas)
+            {
+                textoRespuesta += " ¡Ojo, en alguna de estas próximas funciones ya quedan pocas butacas disponibles!";
+            }
+
             var respuesta = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "recomendar_pelicula",
                 RespuestaTexto = textoRespuesta,
                 SugerenciasRapidas = esInvitado
-                    ? new List<string> { "Acción", "Comedia", "Plan en familia", "Horarios disponibles hoy" }
-                    : new List<string> { "Horarios disponibles hoy", "Mis puntos", "Plan en familia", "Mi último boleto" }
+                    ? new List<string> { "Recomiéndame el mejor asiento", "Acción", "Plan en familia", "Horarios disponibles hoy" }
+                    : new List<string> { "Recomiéndame el mejor asiento", "Horarios disponibles hoy", "Mis puntos", "Plan en familia" }
             };
 
             foreach (var p in recomendaciones)
@@ -296,13 +326,18 @@ namespace CineramaWebApp.Services
                 idCine: request.CineId,
                 generoFiltro: genero)).ToList();
 
+            bool hayPocasPorGenero = peliculas.Any(p =>
+                p.AsientosLibresProximaFuncion.HasValue
+                && p.AsientosLibresProximaFuncion.Value > 0
+                && p.AsientosLibresProximaFuncion.Value <= UmbralPocasButacas);
+
             var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "buscar_por_genero",
                 RespuestaTexto = peliculas.Any()
-                    ? $"Estas son las películas de {genero} disponibles en cartelera:"
+                    ? $"Estas son las películas de {genero} disponibles en cartelera:{(hayPocasPorGenero ? " ¡Atención, en alguna función ya quedan pocas butacas!" : "")}"
                     : $"Por el momento no tenemos funciones disponibles de {genero}, pero te invito a explorar otros estrenos en cartelera.",
-                SugerenciasRapidas = new List<string> { "Recomiéndame una película", "Plan en familia", "Horarios disponibles hoy", "Ver sedes" }
+                SugerenciasRapidas = new List<string> { "Recomiéndame el mejor asiento", "Recomiéndame una película", "Plan en familia", "Horarios disponibles hoy" }
             };
 
             foreach (var p in peliculas)
@@ -363,15 +398,20 @@ namespace CineramaWebApp.Services
             }
 
             bool esLogueado = request.UserId.HasValue && request.UserId.Value > 0;
+            bool hayPocasPorPlan = peliculas.Any(p =>
+                p.AsientosLibresProximaFuncion.HasValue
+                && p.AsientosLibresProximaFuncion.Value > 0
+                && p.AsientosLibresProximaFuncion.Value <= UmbralPocasButacas);
+
             var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "recomendar_por_plan",
                 RespuestaTexto = peliculas.Any()
-                    ? $"¡Buen plan! Para {etiquetaPlan} te sugiero estas opciones:"
+                    ? $"¡Buen plan! Para {etiquetaPlan} te sugiero estas opciones:{(hayPocasPorPlan ? " ¡Ojo, en alguna sala ya quedan pocas butacas!" : "")}"
                     : $"Por el momento no encontré funciones con asientos disponibles para {etiquetaPlan}, pero puedes revisar toda la cartelera.",
                 SugerenciasRapidas = esLogueado
-                    ? new List<string> { "Horarios disponibles hoy", "Recomiéndame según mis gustos", "Mis puntos" }
-                    : new List<string> { "Horarios disponibles hoy", "Recomiéndame una película", "Acción", "Comedia" }
+                    ? new List<string> { "Recomiéndame el mejor asiento", "Horarios disponibles hoy", "Recomiéndame según mis gustos", "Mis puntos" }
+                    : new List<string> { "Recomiéndame el mejor asiento", "Horarios disponibles hoy", "Recomiéndame una película", "Acción" }
             };
 
             foreach (var p in peliculas)
@@ -394,30 +434,413 @@ namespace CineramaWebApp.Services
         {
             var horarios = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
                 tituloFiltro: request.TituloPelicula,
-                idCine: request.CineId)).ToList();
+                idCine: request.CineId))
+                .Where(h => h.AsientosLibres > 0)
+                .ToList();
+
+            bool hayPocasButacas = horarios.Any(h => h.AsientosLibres <= UmbralPocasButacas);
+            string avisoPocas = hayPocasButacas
+                ? " ⚠️ ¡Atención! En las salas marcadas ya quedan pocas butacas disponibles, te sugiero reservar pronto:"
+                : ":";
 
             var resp = new WatsonWebhookResponseDTO
             {
                 IntentDetectado = "horarios_hoy",
                 RespuestaTexto = horarios.Any()
-                    ? "Estas son las próximas funciones con disponibilidad real de asientos:"
-                    : "No encontré funciones próximas para ese filtro. Revisa toda la cartelera para ver otros días.",
-                SugerenciasRapidas = new List<string> { "Recomiéndame una película", "Ver sedes", "Mis puntos" }
+                    ? $"Estas son las próximas funciones con disponibilidad real de asientos{avisoPocas}"
+                    : "No encontré funciones próximas con butacas libres para ese filtro. Revisa toda la cartelera para ver otros días.",
+                SugerenciasRapidas = new List<string> { "Recomiéndame el mejor asiento", "Recomiéndame una película", "Ver sedes", "Mis puntos" }
             };
 
             foreach (var h in horarios)
             {
+                string textoDisponibilidad = h.AsientosLibres <= UmbralPocasButacas
+                    ? (h.AsientosLibres == 1
+                        ? "⚠️ ¡Queda solo 1 última butaca!"
+                        : $"⚠️ ¡Quedan pocas butacas! (solo {h.AsientosLibres} libres)")
+                    : $"{h.AsientosLibres} butacas libres disponibles";
+
                 resp.Tarjetas.Add(new WatsonTarjetaDTO
                 {
                     Titulo = h.Titulo,
                     Subtitulo = $"{h.Cine} · Sala {h.NumeroSala} · {h.Horario:dd/MM HH:mm}",
-                    Descripcion = $"S/ {h.PrecioUnitario:F2} · {h.AsientosLibres} butacas libres disponibles",
+                    Descripcion = $"S/ {h.PrecioUnitario:F2} · {textoDisponibilidad}",
                     TextoBoton = "Elegir Asientos",
                     UrlAccion = $"/Venta/SeleccionarAsiento?idFuncion={h.IdFuncion}"
                 });
             }
 
             return resp;
+        }
+
+        private async Task<WatsonWebhookResponseDTO> ConstruirRecomendacionMejorAsientoAsync(
+            WatsonWebhookRequestDTO request,
+            PerfilCinefiloDTO? perfil,
+            string saludoNombre,
+            string mensajeSinContexto)
+        {
+            int cantidad = ExtraerCantidadAsientos(mensajeSinContexto);
+            int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            string? tituloExplicito = LimpiarTituloPelicula(request.TituloPelicula)
+                ?? ExtraerTituloPeliculaConocido(mensajeSinContexto);
+
+            var horariosCandidatos = new List<HorarioDisponibleDTO>();
+            string? posterPelicula = null;
+            bool elegidaPorPerfil = false;
+
+            if (!string.IsNullOrWhiteSpace(tituloExplicito))
+            {
+                horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
+                    tituloFiltro: tituloExplicito,
+                    idCine: idCine))
+                    .Where(h => h.AsientosLibres >= cantidad)
+                    .ToList();
+
+                if (!horariosCandidatos.Any() && idCine.HasValue)
+                {
+                    horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
+                        tituloFiltro: tituloExplicito,
+                        idCine: null))
+                        .Where(h => h.AsientosLibres >= cantidad)
+                        .ToList();
+                }
+            }
+            else
+            {
+                // Si no indicó película, elegimos la mejor película para su perfil (o la más popular si es invitado)
+                var generosFavoritos = ExtraerListaGeneros(perfil?.GenerosPreferidos)
+                    .Concat(ExtraerListaGeneros(perfil?.GenerosDescubiertos))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                var recomendadas = (await _recomendacionRepository.RecomendarPeliculasAsync(
+                    idUsuario: request.UserId,
+                    idCine: idCine,
+                    generoFiltro: LimpiarGeneroFiltro(request.Genero))).ToList();
+
+                if (!recomendadas.Any() && idCine.HasValue)
+                {
+                    recomendadas = (await _recomendacionRepository.RecomendarPeliculasAsync(
+                        idUsuario: request.UserId,
+                        generoFiltro: LimpiarGeneroFiltro(request.Genero))).ToList();
+                }
+
+                if (generosFavoritos.Any())
+                {
+                    var afines = recomendadas.Where(p => CoincideConGeneros(p.Genero, generosFavoritos)).ToList();
+                    if (afines.Any())
+                    {
+                        recomendadas = afines;
+                        elegidaPorPerfil = true;
+                    }
+                }
+
+                var mejorPelicula = recomendadas.FirstOrDefault();
+                if (mejorPelicula != null)
+                {
+                    posterPelicula = mejorPelicula.PosterUrl;
+                    horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
+                        tituloFiltro: mejorPelicula.Titulo,
+                        idCine: idCine))
+                        .Where(h => h.AsientosLibres >= cantidad)
+                        .ToList();
+
+                    if (!horariosCandidatos.Any() && idCine.HasValue)
+                    {
+                        horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
+                            tituloFiltro: mejorPelicula.Titulo,
+                            idCine: null))
+                            .Where(h => h.AsientosLibres >= cantidad)
+                            .ToList();
+                    }
+                }
+
+                if (!horariosCandidatos.Any())
+                {
+                    horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
+                        tituloFiltro: null,
+                        idCine: idCine))
+                        .Where(h => h.AsientosLibres >= cantidad)
+                        .ToList();
+
+                    if (!horariosCandidatos.Any() && idCine.HasValue)
+                    {
+                        horariosCandidatos = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync())
+                            .Where(h => h.AsientosLibres >= cantidad)
+                            .ToList();
+                    }
+                }
+            }
+
+            if (!horariosCandidatos.Any())
+            {
+                return new WatsonWebhookResponseDTO
+                {
+                    IntentDetectado = "recomendar_asiento",
+                    RespuestaTexto = $"{saludoNombre}, no encontré funciones próximas con al menos {cantidad} {(cantidad == 1 ? "butaca libre" : "butacas libres")}. Prueba con otra película o revisa la cartelera completa.",
+                    SugerenciasRapidas = new List<string> { "Horarios disponibles hoy", "Recomiéndame una película", "Ver sedes" }
+                };
+            }
+
+            var tarjetas = new List<WatsonTarjetaDTO>();
+            (List<AsientoMapaDTO> Asientos, bool SonContiguos, string DescripcionZona)? primeraSugerencia = null;
+            HorarioDisponibleDTO? primeraFuncion = null;
+            int libresPrimeraFuncion = 0;
+            bool algunaSalaConPocas = false;
+
+            foreach (var h in horariosCandidatos.Take(3))
+            {
+                List<AsientoMapaDTO> mapa;
+                if (_carteleraRepository != null)
+                {
+                    mapa = (await _carteleraRepository.ObtenerMapaAsientosAsync(h.IdFuncion)).ToList();
+                }
+                else
+                {
+                    mapa = GenerarMapaEstandarFallback();
+                }
+
+                int libresReales = mapa.Any() ? mapa.Count(a => !a.Ocupado) : h.AsientosLibres;
+                if (libresReales < cantidad)
+                    continue;
+
+                var sugerencia = SugerirMejoresAsientos(mapa, cantidad);
+                if (!sugerencia.Asientos.Any())
+                    continue;
+
+                if (primeraSugerencia == null)
+                {
+                    primeraSugerencia = sugerencia;
+                    primeraFuncion = h;
+                    libresPrimeraFuncion = libresReales;
+                }
+
+                bool quedanPocas = libresReales <= UmbralPocasButacas;
+                if (quedanPocas)
+                    algunaSalaConPocas = true;
+
+                string codigosUrl = string.Join(",", sugerencia.Asientos.Select(a => $"{a.Fila}{a.Numero}"));
+                string codigosLegibles = string.Join(", ", sugerencia.Asientos.Select(a => $"{a.Fila}-{a.Numero}"));
+                decimal montoTotal = h.PrecioUnitario * sugerencia.Asientos.Count;
+
+                string detalleButacasLibres = quedanPocas
+                    ? (libresReales == 1
+                        ? "⚠️ ¡Última butaca en la sala!"
+                        : $"⚠️ ¡Quedan pocas butacas! (solo {libresReales} libres)")
+                    : $"{libresReales} butacas libres";
+
+                string notaContiguos = !sugerencia.SonContiguos && cantidad > 1
+                    ? " · Butacas cercanas (ya no quedan seguidas)"
+                    : "";
+
+                tarjetas.Add(new WatsonTarjetaDTO
+                {
+                    Titulo = $"{h.Titulo} · {(sugerencia.Asientos.Count == 1 ? "Mejor butaca" : "Mejores butacas")}: {codigosLegibles}",
+                    Subtitulo = $"{h.Cine} · Sala {h.NumeroSala} · {h.Horario:dd/MM HH:mm}",
+                    Descripcion = $"{sugerencia.DescripcionZona}{notaContiguos} · Total ({sugerencia.Asientos.Count}): S/ {montoTotal:F2} · {detalleButacasLibres}",
+                    ImagenUrl = posterPelicula,
+                    TextoBoton = sugerencia.Asientos.Count == 1
+                        ? $"Pre-seleccionar {codigosUrl}"
+                        : $"Pre-seleccionar {codigosUrl}",
+                    UrlAccion = $"/Venta/SeleccionarAsientos?idFuncion={h.IdFuncion}&asientos={Uri.EscapeDataString(codigosUrl)}"
+                });
+            }
+
+            if (!tarjetas.Any() || primeraSugerencia == null || primeraFuncion == null)
+            {
+                return new WatsonWebhookResponseDTO
+                {
+                    IntentDetectado = "recomendar_asiento",
+                    RespuestaTexto = $"{saludoNombre}, las funciones más próximas ya no cuentan con {cantidad} {(cantidad == 1 ? "butaca libre" : "butacas libres")}. Te sugiero revisar otros horarios.",
+                    SugerenciasRapidas = new List<string> { "Horarios disponibles hoy", "Recomiéndame una película" }
+                };
+            }
+
+            string codigosTop = string.Join(", ", primeraSugerencia.Value.Asientos.Select(a => $"{a.Fila}-{a.Numero}"));
+            string motivoPelicula = elegidaPorPerfil ? " según tu perfil cinéfilo" : "";
+            string etiquetaCantidad = cantidad == 1 ? "1 entrada" : $"{cantidad} entradas";
+
+            string textoPrincipal = $"{saludoNombre}, para {etiquetaCantidad} te recomiendo {(cantidad == 1 ? "la butaca" : "las butacas")} {codigosTop} ({primeraSugerencia.Value.DescripcionZona}) para ver \"{primeraFuncion.Titulo}\"{motivoPelicula} en {primeraFuncion.Cine} (Sala {primeraFuncion.NumeroSala}, {primeraFuncion.Horario:dd/MM HH:mm}). Al abrir el enlace ya aparecerán pre-marcadas en el mapa.";
+
+            if (libresPrimeraFuncion <= UmbralPocasButacas)
+            {
+                textoPrincipal += $" ⚠️ ¡Atención! En esa sala quedan pocas butacas disponibles (solo {libresPrimeraFuncion} libres), te sugiero confirmarlas pronto.";
+            }
+            else if (algunaSalaConPocas)
+            {
+                textoPrincipal += " ⚠️ ¡Ojo! En alguna de las salas sugeridas ya quedan pocas butacas disponibles.";
+            }
+
+            if (perfil != null && perfil.PuntosFidelizacion >= 100)
+            {
+                textoPrincipal += $" Además, tienes {perfil.PuntosFidelizacion} Puntos Cinerama: ¡puedes canjear 1 Entrada 2D Gratis en el pago!";
+            }
+
+            return new WatsonWebhookResponseDTO
+            {
+                IntentDetectado = "recomendar_asiento",
+                RespuestaTexto = textoPrincipal,
+                Tarjetas = tarjetas,
+                SugerenciasRapidas = new List<string>
+                {
+                    cantidad == 1 ? "Resérvame 2 entradas con mejor asiento" : "Mejor asiento para 1 persona",
+                    "Horarios disponibles hoy",
+                    "Recomiéndame una película"
+                }
+            };
+        }
+
+        public static (List<AsientoMapaDTO> Asientos, bool SonContiguos, string DescripcionZona) SugerirMejoresAsientos(
+            IReadOnlyList<AsientoMapaDTO> mapa,
+            int cantidad)
+        {
+            cantidad = Math.Clamp(cantidad, 1, 6);
+            if (mapa == null || mapa.Count == 0)
+                return (new List<AsientoMapaDTO>(), false, "Zona central");
+
+            var filasOrdenadas = mapa
+                .Select(a => a.Fila)
+                .Where(f => !string.IsNullOrWhiteSpace(f))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            int totalFilas = Math.Max(1, filasOrdenadas.Count);
+            // Fila acústica y visual ideal en cine: ~58-62% desde la pantalla (en 8 filas A..H => E / F)
+            double indiceFilaIdeal = (totalFilas - 1) * 0.58;
+
+            double mejorPuntaje = double.MaxValue;
+            List<AsientoMapaDTO>? mejorBloque = null;
+            int mejorIndiceFila = 0;
+            double mejorDistColumna = 0;
+
+            for (int idxFila = 0; idxFila < filasOrdenadas.Count; idxFila++)
+            {
+                string letraFila = filasOrdenadas[idxFila];
+                var asientosFila = mapa
+                    .Where(a => string.Equals(a.Fila, letraFila, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(a => a.Numero)
+                    .ToList();
+
+                if (asientosFila.Count < cantidad)
+                    continue;
+
+                int minCol = asientosFila.First().Numero;
+                int maxCol = asientosFila.Last().Numero;
+                double centroCol = (minCol + maxCol) / 2.0;
+
+                double penalidadFila = Math.Abs(idxFila - indiceFilaIdeal) * 2.8;
+                // Penalización extra para las primeras 2 filas muy pegadas a la pantalla
+                if (totalFilas >= 5 && idxFila == 0) penalidadFila += 4.0;
+                else if (totalFilas >= 5 && idxFila == 1) penalidadFila += 1.8;
+
+                for (int i = 0; i <= asientosFila.Count - cantidad; i++)
+                {
+                    var bloque = asientosFila.GetRange(i, cantidad);
+                    if (bloque.Any(a => a.Ocupado))
+                        continue;
+
+                    bool esContiguo = true;
+                    for (int k = 1; k < bloque.Count; k++)
+                    {
+                        if (bloque[k].Numero != bloque[k - 1].Numero + 1)
+                        {
+                            esContiguo = false;
+                            break;
+                        }
+                    }
+
+                    if (!esContiguo)
+                        continue;
+
+                    double promedioCol = bloque.Average(a => a.Numero);
+                    double distCentro = Math.Abs(promedioCol - centroCol);
+                    double puntaje = penalidadFila + distCentro;
+
+                    if (puntaje < mejorPuntaje)
+                    {
+                        mejorPuntaje = puntaje;
+                        mejorBloque = bloque;
+                        mejorIndiceFila = idxFila;
+                        mejorDistColumna = distCentro;
+                    }
+                }
+            }
+
+            if (mejorBloque != null)
+            {
+                string zona = ClasificarZonaSala(mejorIndiceFila, totalFilas, mejorDistColumna);
+                return (mejorBloque, true, zona);
+            }
+
+            // Fallback cuando la sala tiene pocos asientos sueltos y ya no quedan N seguidos en la misma fila
+            var libresPuntuados = new List<(AsientoMapaDTO Asiento, double Puntaje, int IdxFila, double DistCol)>();
+            for (int idxFila = 0; idxFila < filasOrdenadas.Count; idxFila++)
+            {
+                string letraFila = filasOrdenadas[idxFila];
+                var asientosFila = mapa
+                    .Where(a => string.Equals(a.Fila, letraFila, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(a => a.Numero)
+                    .ToList();
+                if (!asientosFila.Any()) continue;
+
+                double centroCol = (asientosFila.First().Numero + asientosFila.Last().Numero) / 2.0;
+                double penalidadFila = Math.Abs(idxFila - indiceFilaIdeal) * 2.8
+                    + (totalFilas >= 5 && idxFila == 0 ? 4.0 : 0.0);
+
+                foreach (var a in asientosFila.Where(x => !x.Ocupado))
+                {
+                    double distCol = Math.Abs(a.Numero - centroCol);
+                    libresPuntuados.Add((a, penalidadFila + distCol, idxFila, distCol));
+                }
+            }
+
+            var seleccionadosSueltos = libresPuntuados
+                .OrderBy(x => x.Puntaje)
+                .Take(cantidad)
+                .OrderBy(x => x.Asiento.Fila)
+                .ThenBy(x => x.Asiento.Numero)
+                .ToList();
+
+            if (!seleccionadosSueltos.Any())
+                return (new List<AsientoMapaDTO>(), false, "Sin disponibilidad");
+
+            string zonaFallback = ClasificarZonaSala(
+                (int)Math.Round(seleccionadosSueltos.Average(x => x.IdxFila)),
+                totalFilas,
+                seleccionadosSueltos.Average(x => x.DistCol));
+
+            return (seleccionadosSueltos.Select(x => x.Asiento).ToList(), seleccionadosSueltos.Count == 1, zonaFallback);
+        }
+
+        private static string ClasificarZonaSala(int idxFila, int totalFilas, double distCentroColumna)
+        {
+            double ratioFila = totalFilas <= 1 ? 0.5 : (double)idxFila / (totalFilas - 1);
+            bool centrado = distCentroColumna <= 3.5;
+
+            if (ratioFila >= 0.38 && ratioFila <= 0.75 && centrado)
+                return "Zona central ideal (mejor ángulo visual y sonido)";
+            if (ratioFila >= 0.38 && ratioFila <= 0.75)
+                return "Zona media de buena altura visual";
+            if (ratioFila > 0.75 && centrado)
+                return "Zona superior centrada (vista panorámica)";
+            if (ratioFila > 0.75)
+                return "Zona superior disponible";
+            return centrado ? "Zona delantera centrada" : "Mejor ubicación disponible en sala";
+        }
+
+        private static List<AsientoMapaDTO> GenerarMapaEstandarFallback()
+        {
+            var lista = new List<AsientoMapaDTO>();
+            int id = 1;
+            foreach (var fila in new[] { "A", "B", "C", "D", "E", "F", "G", "H" })
+            {
+                for (int num = 1; num <= 20; num++)
+                {
+                    lista.Add(new AsientoMapaDTO { IdAsiento = id++, Fila = fila, Numero = num, Ocupado = false });
+                }
+            }
+            return lista;
         }
 
         private WatsonWebhookResponseDTO ConstruirConsultaPuntos(PerfilCinefiloDTO? perfil, string saludoNombre)
@@ -589,16 +1012,16 @@ namespace CineramaWebApp.Services
                     ? new List<string>
                     {
                         "Recomiéndame una película",
+                        "Recomiéndame el mejor asiento",
                         "Horarios disponibles hoy",
-                        "Mis puntos",
-                        "Mi último boleto"
+                        "Mis puntos"
                     }
                     : new List<string>
                     {
                         "Recomiéndame una película",
+                        "Recomiéndame el mejor asiento",
                         "Plan en familia",
-                        "Horarios disponibles hoy",
-                        "Ver sedes"
+                        "Horarios disponibles hoy"
                     }
             };
         }
@@ -611,15 +1034,130 @@ namespace CineramaWebApp.Services
             string baseDesc = $"Próxima función: {p.ProximoHorario:dd/MM HH:mm} en {p.NombreCine}";
             if (p.AsientosLibresProximaFuncion.HasValue
                 && p.AsientosLibresProximaFuncion.Value > 0
-                && p.AsientosLibresProximaFuncion.Value <= 10)
+                && p.AsientosLibresProximaFuncion.Value <= UmbralPocasButacas)
             {
                 string etiquetaButacas = p.AsientosLibresProximaFuncion.Value == 1
-                    ? "¡Última butaca!"
-                    : $"¡Últimas {p.AsientosLibresProximaFuncion.Value} butacas!";
+                    ? "⚠️ ¡Queda solo 1 última butaca!"
+                    : $"⚠️ ¡Quedan pocas butacas ({p.AsientosLibresProximaFuncion.Value} libres)!";
                 return $"{baseDesc} · {etiquetaButacas}";
             }
 
             return baseDesc;
+        }
+
+        private static string LimpiarContextoDeMensaje(string? mensaje)
+        {
+            if (string.IsNullOrWhiteSpace(mensaje)) return string.Empty;
+            return Regex.Replace(mensaje, @"\[Contexto interno de sesi[oó]n:.*?\]", "", RegexOptions.IgnoreCase | RegexOptions.Singleline).Trim();
+        }
+
+        private static bool EsSolicitudMejorAsiento(string? textoSinContexto)
+        {
+            var t = Normalizar(textoSinContexto);
+            if (string.IsNullOrWhiteSpace(t)) return false;
+
+            // No interceptar dudas frecuentes de soporte ni descarga de boletos PDF
+            if (ContieneAlguno(t, "cuantas entradas", "maximo", "aceptan yape", "aceptan plin", "como compro", "descargar", "ultimo boleto", "pdf", "qr"))
+                return false;
+
+            if (ContieneAlguno(
+                t,
+                "mejor asiento", "mejores asientos",
+                "mejor butaca", "mejores butacas",
+                "mejor ubicacion", "mejores ubicaciones",
+                "recomiendame asiento", "recomiendame un asiento", "recomiendame el asiento", "recomiendame el mejor asiento", "recomiendame los mejores asientos",
+                "recomiendame asientos", "recomiendame butaca", "recomiendame una butaca", "recomiendame butacas", "recomiendame las mejores butacas",
+                "sugiereme asiento", "sugiereme un asiento", "sugiereme asientos", "sugiereme butaca", "sugiereme butacas",
+                "que asiento me recomiendas", "que asientos me recomiendas", "que butaca me recomiendas", "que butacas me recomiendas",
+                "reservame", "reservar entrada", "reservar entradas", "reservar boleto", "reservar boletos", "reservar asiento", "reservar asientos", "reservar butaca", "reservar butacas",
+                "asientos juntos", "butacas juntas", "preselecciona", "pre-selecciona"))
+            {
+                return true;
+            }
+
+            if (Regex.IsMatch(t, @"\b([1-6]|un|una|dos|tres|cuatro|cinco|seis)\s+(mejores\s+)?(asientos?|butacas?|entradas?|boletos?)\b")
+                && !ContieneAlguno(t, "punto", "canje", "gratis", "tengo"))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        private static int ExtraerCantidadAsientos(string? textoSinContexto)
+        {
+            var t = Normalizar(textoSinContexto);
+            if (string.IsNullOrWhiteSpace(t)) return 2;
+
+            var matchNum = Regex.Match(t, @"\b([1-6])\s*(?:mejores\s+)?(?:asientos?|butacas?|entradas?|boletos?|personas?|tickets?)\b");
+            if (!matchNum.Success)
+                matchNum = Regex.Match(t, @"\bpara\s+([1-6])\s*(?:personas?|amigos?)?\b");
+
+            if (matchNum.Success && int.TryParse(matchNum.Groups[1].Value, out int n))
+                return Math.Clamp(n, 1, 6);
+
+            var palabrasNumero = new Dictionary<string, int>
+            {
+                ["un"] = 1, ["una"] = 1, ["uno"] = 1,
+                ["dos"] = 2, ["pareja"] = 2,
+                ["tres"] = 3, ["cuatro"] = 4, ["cinco"] = 5, ["seis"] = 6
+            };
+
+            foreach (var kv in palabrasNumero)
+            {
+                if (Regex.IsMatch(t, $@"\b{kv.Key}\s+(?:mejores\s+)?(?:asientos?|butacas?|entradas?|boletos?|personas?)\b"))
+                    return kv.Value;
+            }
+
+            if (ContieneAlguno(t, "en pareja", "para dos"))
+                return 2;
+
+            if (ContieneAlguno(t, "mejores asientos", "mejores butacas", "asientos juntos", "butacas juntas", "entradas", "boletos"))
+                return 2;
+
+            if (ContieneAlguno(t, "mejor asiento", "mejor butaca", "que asiento", "que butaca", "solo yo", "para mi"))
+                return 1;
+
+            return 2;
+        }
+
+        private static string? LimpiarTituloPelicula(string? titulo)
+        {
+            if (string.IsNullOrWhiteSpace(titulo)) return null;
+            var norm = Normalizar(titulo);
+            if (ContieneAlguno(norm, "cualquiera", "todos", "todas", "hoy", "recomendad", "favorit", "ningun"))
+                return null;
+            return titulo.Trim();
+        }
+
+        private static string? ExtraerTituloPeliculaConocido(string? textoSinContexto)
+        {
+            var t = Normalizar(textoSinContexto);
+            if (string.IsNullOrWhiteSpace(t)) return null;
+
+            var conocidas = new (string Clave, string Filtro)[]
+            {
+                ("spider-man", "Spider-Man"),
+                ("spiderman", "Spider-Man"),
+                ("hombre arana", "Spider-Man"),
+                ("toy story", "Toy Story"),
+                ("minions", "Minions"),
+                ("moana", "Moana"),
+                ("demon slayer", "Demon Slayer"),
+                ("kimetsu", "Demon Slayer"),
+                ("dune", "Dune"),
+                ("noche sin paz", "Noche Sin Paz"),
+                ("caja del demonio", "Caja del Demonio"),
+                ("juegos del hambre", "Juegos del Hambre")
+            };
+
+            foreach (var item in conocidas)
+            {
+                if (t.Contains(item.Clave))
+                    return item.Filtro;
+            }
+
+            return null;
         }
 
         private static List<string> ExtraerListaGeneros(string? generosTexto)

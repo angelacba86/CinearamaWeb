@@ -307,6 +307,44 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         transform: scale(1.05);
     }
 
+.pildora-horario-pocas {
+    flex-direction: column;
+    gap: 3px;
+    border: 1.5px solid #f5c542 !important;
+    box-shadow: 0 0 12px rgba(245, 197, 66, 0.25) !important;
+}
+
+.pildora-horario-agotada {
+    flex-direction: column;
+    gap: 3px;
+    background-color: #232833 !important;
+    color: rgba(255, 255, 255, 0.45) !important;
+    border: 1px solid var(--cine-border) !important;
+    cursor: not-allowed !important;
+    pointer-events: none;
+}
+
+.badge-estado-sala {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.1;
+    padding: 0.18rem 0.48rem;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.badge-sala-pocas {
+    background-color: #f5c542;
+    color: #16191e;
+}
+
+.badge-sala-agotada {
+    background-color: rgba(255, 255, 255, 0.1);
+    color: rgba(255, 255, 255, 0.65);
+}
+
 .btn-cambiar-cine {
     color: var(--cine-text) !important;
     text-decoration: none !important;

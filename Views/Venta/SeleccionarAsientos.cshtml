@@ -15,9 +15,13 @@
                     </a>
                 </div>
 
-                <h3 class="text-center text-danger fw-bold mb-4">SELECCIÓN DE ASIENTOS</h3>
+                <h3 class="text-center text-danger fw-bold mb-3">SELECCIÓN DE ASIENTOS</h3>
 
-                <div class="w-75 mx-auto bg-danger text-white text-center py-1 mb-5 rounded shadow-sm fw-bold small">
+                <!-- Avisos dinámicos: pre-selección desde CineramaBot y salas con pocas butacas -->
+                <div id="bannerPocasButacas" class="alert alert-warning d-none py-2 px-3 small mb-3 d-flex align-items-center gap-2" role="status"></div>
+                <div id="bannerSugerenciaBot" class="alert alert-success d-none py-2 px-3 small mb-3 d-flex align-items-center gap-2" role="status"></div>
+
+                <div class="w-75 mx-auto bg-danger text-white text-center py-1 mb-5 mt-2 rounded shadow-sm fw-bold small">
                     <i class="bi bi-display me-2"></i>PANTALLA
                 </div>
 
@@ -101,6 +105,7 @@
                 return;
             }
 
+            const botonesPorCodigo = {};
             const filas = {};
             listaAsientos.forEach(a => {
                 const letraFila = a.fila || 'A';
@@ -123,6 +128,8 @@
                 filas[letraFila].forEach(asiento => {
                     const btn = document.createElement("button");
                     btn.type = "button";
+                    const codigoNorm = `${letraFila}${asiento.numero}`.toUpperCase();
+                    btn.dataset.codigo = codigoNorm;
 
                     if (asiento.ocupado === true) {
                         btn.className = "btn btn-dark border-secondary text-white-50 disabled btn-asiento";
@@ -135,6 +142,7 @@
                         btn.setAttribute("aria-label", `Fila ${letraFila}, asiento ${asiento.numero}, disponible`);
                         btn.setAttribute("aria-pressed", "false");
                         btn.addEventListener("click", () => toggleAsiento(btn, asiento));
+                        botonesPorCodigo[codigoNorm] = { btn, asiento };
                     }
 
                     filaDiv.appendChild(btn);
@@ -142,6 +150,91 @@
 
                 grid.appendChild(filaDiv);
             });
+
+            // 1. Mostrar aviso si quedan pocas butacas libres en esta sala (<= 15)
+            const totalLibres = listaAsientos.filter(a => !a.ocupado).length;
+            const bannerPocas = document.getElementById("bannerPocasButacas");
+            if (bannerPocas && totalLibres > 0 && totalLibres <= 15) {
+                bannerPocas.innerHTML = `<i class="bi bi-exclamation-triangle-fill flex-shrink-0" aria-hidden="true"></i><span><strong>¡Quedan pocas butacas!</strong> Solo quedan <strong>${totalLibres}</strong> asientos disponibles en esta función.</span>`;
+                bannerPocas.classList.remove("d-none");
+            }
+
+            // 2. Pre-seleccionar automáticamente los mejores asientos enviados por CineramaBot (?asientos=E10,E11)
+            const params = new URLSearchParams(window.location.search);
+            const asientosParam = params.get("asientos");
+            if (asientosParam) {
+                const codigosSolicitados = asientosParam
+                    .split(",")
+                    .map(c => c.replace(/[^a-zA-Z0-9]/g, "").toUpperCase())
+                    .filter(Boolean)
+                    .slice(0, 6);
+
+                let todosDisponibles = codigosSolicitados.length > 0
+                    && codigosSolicitados.every(c => botonesPorCodigo[c]);
+
+                let codigosElegidos = codigosSolicitados;
+                let reubicados = false;
+
+                // Si alguna butaca sugerida se ocupó justo antes de abrir el enlace, recalcular las siguientes mejores libres
+                if (!todosDisponibles && codigosSolicitados.length > 0) {
+                    codigosElegidos = buscarMejoresCodigosLibres(filas, codigosSolicitados.length);
+                    reubicados = codigosElegidos.length > 0;
+                }
+
+                codigosElegidos.forEach(codigo => {
+                    const par = botonesPorCodigo[codigo];
+                    if (par && asientosSeleccionados.length < 6) {
+                        toggleAsiento(par.btn, par.asiento);
+                    }
+                });
+
+                if (asientosSeleccionados.length > 0) {
+                    const bannerBot = document.getElementById("bannerSugerenciaBot");
+                    if (bannerBot) {
+                        const listaTexto = asientosSeleccionados.map(a => a.etiqueta).join(", ");
+                        const detalleReubicacion = reubicados
+                            ? " (actualizadas a las mejores libres en este instante)"
+                            : " (zona central ideal)";
+                        bannerBot.innerHTML = `<i class="bi bi-stars flex-shrink-0" aria-hidden="true"></i><span><strong>CineramaBot</strong> pre-seleccionó para ti: <strong>${listaTexto}</strong>${detalleReubicacion}. Puedes continuar al pago o cambiarlas con un clic.</span>`;
+                        bannerBot.classList.remove("d-none");
+                    }
+                }
+            }
+        }
+
+        function buscarMejoresCodigosLibres(filasObj, cantidad) {
+            const letras = Object.keys(filasObj).sort();
+            if (letras.length === 0) return [];
+            const filaIdeal = (letras.length - 1) * 0.58;
+            let mejorPuntaje = Infinity;
+            let mejorBloque = null;
+
+            letras.forEach((letra, idxFila) => {
+                const asientosFila = [...filasObj[letra]].sort((a, b) => a.numero - b.numero);
+                if (asientosFila.length < cantidad) return;
+                const centro = (asientosFila[0].numero + asientosFila[asientosFila.length - 1].numero) / 2;
+                let penFila = Math.abs(idxFila - filaIdeal) * 2.8;
+                if (letras.length >= 5 && idxFila === 0) penFila += 4.0;
+                else if (letras.length >= 5 && idxFila === 1) penFila += 1.8;
+
+                for (let i = 0; i <= asientosFila.length - cantidad; i++) {
+                    const bloque = asientosFila.slice(i, i + cantidad);
+                    if (bloque.some(a => a.ocupado)) continue;
+                    let contiguo = true;
+                    for (let k = 1; k < bloque.length; k++) {
+                        if (bloque[k].numero !== bloque[k - 1].numero + 1) { contiguo = false; break; }
+                    }
+                    if (!contiguo) continue;
+                    const prom = bloque.reduce((acc, x) => acc + x.numero, 0) / bloque.length;
+                    const puntaje = penFila + Math.abs(prom - centro);
+                    if (puntaje < mejorPuntaje) {
+                        mejorPuntaje = puntaje;
+                        mejorBloque = bloque.map(a => `${letra}${a.numero}`.toUpperCase());
+                    }
+                }
+            });
+
+            return mejorBloque || [];
         }
 
         function toggleAsiento(btn, asiento) {

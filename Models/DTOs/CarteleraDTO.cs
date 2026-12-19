@@ -22,5 +22,6 @@
         public string NombreCine { get; set; } = string.Empty;
         public DateTime FechaHora { get; set; }
         public decimal PrecioUnitario { get; set; }
+        public int? AsientosLibres { get; set; }
     }
 }

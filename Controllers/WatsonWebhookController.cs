@@ -198,8 +198,11 @@ namespace CineramaWebApp.Controllers
                     if (!string.IsNullOrWhiteSpace(t.UrlAccion))
                         lineas.Add($"📄 [{t.TextoBoton}]({t.UrlAccion})");
                 }
-                else if (intent == "horarios_hoy")
+                else if (intent is "horarios_hoy" or "recomendar_asiento" or "mejor_asiento" or "reserva_rapida")
                 {
+                    if (!string.IsNullOrWhiteSpace(t.ImagenUrl))
+                        lineas.Add($"![{t.Titulo}]({t.ImagenUrl})");
+
                     lineas.Add($"🎬 **{t.Titulo}**");
 
                     if (!string.IsNullOrWhiteSpace(t.Subtitulo))
