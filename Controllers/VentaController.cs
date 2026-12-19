@@ -168,7 +168,14 @@ namespace CineramaWebApp.Controllers
                         clienteNombre,
                         resultadoVenta.CodigoTicket,
                         pelicula,
-                        rutaFisicaPdf);
+                        rutaFisicaPdf,
+                        cine: cine,
+                        sala: sala,
+                        fechaHora: fechaHora,
+                        asientos: string.Join(", ", asientosLista),
+                        montoFinal: montoFinal,
+                        puntosGanados: resultadoVenta.PuntosGanados,
+                        saldoPuntosActual: resultadoVenta.SaldoPuntosActual);
                 }
             }
             catch (Exception ex)
