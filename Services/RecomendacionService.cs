@@ -169,13 +169,13 @@ namespace CineramaWebApp.Services
                     await ConstruirRecomendacionPersonalizadaAsync(request, perfil, saludoNombre, ubicacion),
 
                 "buscar_por_genero" =>
-                    await ConstruirBusquedaPorGeneroAsync(request, ubicacion),
+                    await ConstruirBusquedaPorGeneroAsync(request, perfil, ubicacion),
 
                 "recomendar_por_plan" =>
-                    await ConstruirRecomendacionPorPlanAsync(request, ubicacion),
+                    await ConstruirRecomendacionPorPlanAsync(request, perfil, ubicacion),
 
                 "horarios_hoy" or "disponibilidad_sala" =>
-                    await ConstruirHorariosDisponiblesAsync(request, ubicacion),
+                    await ConstruirHorariosDisponiblesAsync(request, perfil, ubicacion, mensajeSinContexto),
 
                 "consultar_puntos" or "simular_descuento" or "como_canjear" =>
                     ConstruirConsultaPuntos(perfil, saludoNombre),
@@ -370,16 +370,28 @@ namespace CineramaWebApp.Services
 
         private async Task<WatsonWebhookResponseDTO> ConstruirBusquedaPorGeneroAsync(
             WatsonWebhookRequestDTO request,
+            PerfilCinefiloDTO? perfil,
             UbicacionFiltro ubicacion)
         {
             var genero = !string.IsNullOrWhiteSpace(request.Genero)
                 ? request.Genero
                 : ExtraerGenero(Normalizar(request.Mensaje));
 
+            int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            int? idCineEnlace = idCine;
+
             var peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                 idUsuario: request.UserId,
-                idCine: request.CineId,
+                idCine: idCine,
                 generoFiltro: genero)).ToList();
+
+            if (!peliculas.Any() && idCine.HasValue && !ubicacion.EsExplicita)
+            {
+                idCineEnlace = null;
+                peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
+                    idUsuario: request.UserId,
+                    generoFiltro: genero)).ToList();
+            }
 
             bool hayPocasPorGenero = peliculas.Any(p =>
                 p.AsientosLibresProximaFuncion.HasValue
@@ -408,7 +420,7 @@ namespace CineramaWebApp.Services
                     Descripcion = FormatearDescripcionPelicula(p),
                     ImagenUrl = p.PosterUrl,
                     TextoBoton = "Ver Funciones",
-                    UrlAccion = ConstruirUrlDetallePelicula(p.IdPelicula, request.CineId, ubicacion.CiudadFiltro)
+                    UrlAccion = ConstruirUrlDetallePelicula(p.IdPelicula, idCineEnlace, ubicacion.CiudadFiltro)
                 });
             }
 
@@ -417,6 +429,7 @@ namespace CineramaWebApp.Services
 
         private async Task<WatsonWebhookResponseDTO> ConstruirRecomendacionPorPlanAsync(
             WatsonWebhookRequestDTO request,
+            PerfilCinefiloDTO? perfil,
             UbicacionFiltro ubicacion)
         {
             var texto = Normalizar(request.Plan ?? request.Mensaje);
@@ -441,16 +454,17 @@ namespace CineramaWebApp.Services
                 etiquetaPlan = "un plan en pareja";
             }
 
-            int? idCineEnlace = request.CineId;
+            int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            int? idCineEnlace = idCine;
             var peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                 idUsuario: request.UserId,
-                idCine: request.CineId,
+                idCine: idCine,
                 generoFiltro: genero,
                 clasificacionFiltro: clasificacion,
                 duracionMax: duracionMax)).ToList();
 
             // Si filtró por sede habitual (no explícita) y no hubo resultados, reintentar en todas las sedes manteniendo el filtro del plan
-            if (!peliculas.Any() && request.CineId.HasValue && !ubicacion.EsExplicita)
+            if (!peliculas.Any() && idCine.HasValue && !ubicacion.EsExplicita)
             {
                 idCineEnlace = null;
                 peliculas = (await _recomendacionRepository.RecomendarPeliculasAsync(
@@ -498,18 +512,42 @@ namespace CineramaWebApp.Services
 
         private async Task<WatsonWebhookResponseDTO> ConstruirHorariosDisponiblesAsync(
             WatsonWebhookRequestDTO request,
-            UbicacionFiltro ubicacion)
+            PerfilCinefiloDTO? perfil,
+            UbicacionFiltro ubicacion,
+            string mensajeSinContexto)
         {
+            int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            var franja = ExtraerFranjaHoraria(mensajeSinContexto);
+
             var horarios = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
                 tituloFiltro: request.TituloPelicula,
-                idCine: request.CineId))
+                idCine: idCine))
                 .Where(h => h.AsientosLibres > 0)
                 .ToList();
+
+            if (!horarios.Any() && idCine.HasValue && !ubicacion.EsExplicita)
+            {
+                horarios = (await _recomendacionRepository.ObtenerHorariosDisponiblesHoyAsync(
+                    tituloFiltro: request.TituloPelicula,
+                    idCine: null))
+                    .Where(h => h.AsientosLibres > 0)
+                    .ToList();
+            }
+
+            if (franja.HasValue)
+            {
+                horarios = horarios
+                    .Where(h => h.Horario.Hour >= franja.Value.HoraMin && h.Horario.Hour <= franja.Value.HoraMax)
+                    .ToList();
+            }
+
+            horarios = horarios.Take(5).ToList();
 
             bool hayPocasButacas = horarios.Any(h => h.AsientosLibres <= UmbralPocasButacas);
             string sufijoUbicacion = ubicacion.EsExplicita && !string.IsNullOrWhiteSpace(ubicacion.EtiquetaTexto)
                 ? $" en {ubicacion.EtiquetaTexto}"
                 : "";
+            string sufijoFranja = franja.HasValue ? $" {franja.Value.Etiqueta}" : "";
             string avisoPocas = hayPocasButacas
                 ? " ⚠️ ¡Atención! En las salas marcadas ya quedan pocas butacas disponibles, te sugiero reservar pronto:"
                 : ":";
@@ -518,8 +556,8 @@ namespace CineramaWebApp.Services
             {
                 IntentDetectado = "horarios_hoy",
                 RespuestaTexto = horarios.Any()
-                    ? $"Estas son las próximas funciones con disponibilidad real de asientos{sufijoUbicacion}{avisoPocas}"
-                    : $"No encontré funciones próximas con butacas libres{sufijoUbicacion} para ese filtro. Revisa toda la cartelera para ver otros días.",
+                    ? $"Estas son las próximas funciones{sufijoFranja} con disponibilidad real de asientos{sufijoUbicacion}{avisoPocas}"
+                    : $"No encontré funciones próximas{sufijoFranja} con butacas libres{sufijoUbicacion} para ese filtro. Revisa toda la cartelera para ver otros días.",
                 SugerenciasRapidas = new List<string> { "Recomiéndame el mejor asiento", "Recomiéndame una película", "Ver sedes", "Mis puntos" }
             };
 
@@ -553,8 +591,12 @@ namespace CineramaWebApp.Services
         {
             int cantidad = ExtraerCantidadAsientos(mensajeSinContexto);
             int? idCine = request.CineId ?? perfil?.SedeHabitual;
+            var franja = ExtraerFranjaHoraria(mensajeSinContexto);
             string? tituloExplicito = LimpiarTituloPelicula(request.TituloPelicula)
                 ?? ExtraerTituloPeliculaConocido(mensajeSinContexto);
+            string? clasificacionPlan = ContieneAlguno(Normalizar(request.Plan ?? mensajeSinContexto), "nino", "niño", "familia", "familiar", "hijo", "infantil")
+                ? "Apta"
+                : null;
 
             var horariosCandidatos = new List<HorarioDisponibleDTO>();
             string? posterPelicula = null;
@@ -579,7 +621,7 @@ namespace CineramaWebApp.Services
             }
             else
             {
-                // Si no indicó película, elegimos la mejor película para su perfil (o la más popular si es invitado)
+                // Si no indicó película, elegimos la mejor película para su perfil (o plan familiar si lo pidió, o la más popular)
                 var generosFavoritos = ExtraerListaGeneros(perfil?.GenerosPreferidos)
                     .Concat(ExtraerListaGeneros(perfil?.GenerosDescubiertos))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -588,16 +630,18 @@ namespace CineramaWebApp.Services
                 var recomendadas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                     idUsuario: request.UserId,
                     idCine: idCine,
-                    generoFiltro: LimpiarGeneroFiltro(request.Genero))).ToList();
+                    generoFiltro: LimpiarGeneroFiltro(request.Genero),
+                    clasificacionFiltro: clasificacionPlan)).ToList();
 
                 if (!recomendadas.Any() && idCine.HasValue && !ubicacion.EsExplicita)
                 {
                     recomendadas = (await _recomendacionRepository.RecomendarPeliculasAsync(
                         idUsuario: request.UserId,
-                        generoFiltro: LimpiarGeneroFiltro(request.Genero))).ToList();
+                        generoFiltro: LimpiarGeneroFiltro(request.Genero),
+                        clasificacionFiltro: clasificacionPlan)).ToList();
                 }
 
-                if (generosFavoritos.Any())
+                if (generosFavoritos.Any() && clasificacionPlan == null)
                 {
                     var afines = recomendadas.Where(p => CoincideConGeneros(p.Genero, generosFavoritos)).ToList();
                     if (afines.Any())
@@ -641,6 +685,17 @@ namespace CineramaWebApp.Services
                             .Where(h => h.AsientosLibres >= cantidad)
                             .ToList();
                     }
+                }
+            }
+
+            if (franja.HasValue && horariosCandidatos.Any())
+            {
+                var enFranja = horariosCandidatos
+                    .Where(h => h.Horario.Hour >= franja.Value.HoraMin && h.Horario.Hour <= franja.Value.HoraMax)
+                    .ToList();
+                if (enFranja.Any())
+                {
+                    horariosCandidatos = enFranja;
                 }
             }
 
@@ -1147,7 +1202,7 @@ namespace CineramaWebApp.Services
                 return true;
             }
 
-            if (Regex.IsMatch(t, @"\b([1-6]|un|una|dos|tres|cuatro|cinco|seis)\s+(mejores\s+)?(asientos?|butacas?|entradas?|boletos?)\b")
+            if (Regex.IsMatch(t, @"\b([1-6]|un|una|dos|tres|cuatro|cinco|seis)\s+(mejores\s+)?(asientos?|butacas?|entradas?|boletos?|personas?)\b")
                 && !ContieneAlguno(t, "punto", "canje", "gratis", "tengo"))
             {
                 return true;
@@ -1339,6 +1394,23 @@ namespace CineramaWebApp.Services
             }
 
             return new UbicacionFiltro(null, null, null, false);
+        }
+
+        private static (string Etiqueta, int HoraMin, int HoraMax)? ExtraerFranjaHoraria(string? textoSinContexto)
+        {
+            var t = Normalizar(textoSinContexto);
+            if (string.IsNullOrWhiteSpace(t)) return null;
+
+            if (ContieneAlguno(t, "en la noche", "por la noche", "de noche", "hoy noche", "noche"))
+                return ("en la noche", 19, 23);
+
+            if (ContieneAlguno(t, "en la tarde", "por la tarde", "de tarde", "hoy tarde", "media tarde"))
+                return ("en la tarde", 13, 18);
+
+            if (ContieneAlguno(t, "en la manana", "por la manana", "de manana", "a la manana", "manana temprano", "matinal"))
+                return ("en la mañana", 6, 12);
+
+            return null;
         }
 
         private static string ConstruirUrlDetallePelicula(int idPelicula, int? idCine, string? ciudad)

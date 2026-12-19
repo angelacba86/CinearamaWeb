@@ -445,5 +445,118 @@ namespace CineramaWebApp.Tests.Unit
             Assert.Contains("Lima (CINERAMA PACIFICO)", resp.RespuestaTexto);
             _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(null, null, null, null, null), Times.Never);
         }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_PlanFamiliarConSedeHabitual_DebeRespetarSedeHabitual()
+        {
+            _recRepoMock.Setup(r => r.ObtenerPerfilCinefiloAsync(20))
+                .ReturnsAsync(new PerfilCinefiloDTO
+                {
+                    IdUsuario = 20,
+                    PrimerNombre = "Juan",
+                    SedeHabitual = 3
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(20, 3, null, "Apta", null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>
+                {
+                    new()
+                    {
+                        IdPelicula = 2,
+                        Titulo = "Toy Story 5",
+                        Genero = "Animación / Aventura",
+                        DuracionMinutos = 100,
+                        Clasificacion = "Apta",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(20).AddMinutes(15),
+                        NombreCine = "CINERAMA CHIMBOTE"
+                    }
+                });
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_por_plan",
+                Plan = "ninos",
+                UserId = 20
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Single(resp.Tarjetas);
+            Assert.Contains("CINERAMA CHIMBOTE", resp.Tarjetas[0].Descripcion);
+            Assert.Equal("/Cartelera/Detalle/2?idCine=3", resp.Tarjetas[0].UrlAccion);
+            _recRepoMock.Verify(r => r.RecomendarPeliculasAsync(20, 3, null, "Apta", null), Times.Once);
+        }
+
+        [Fact]
+        public async Task ProcesarConsultaAsync_FamiliarEnLaNoche3Personas_DebeFiltrarPorSedeNocheY3Asientos()
+        {
+            _recRepoMock.Setup(r => r.ObtenerPerfilCinefiloAsync(20))
+                .ReturnsAsync(new PerfilCinefiloDTO
+                {
+                    IdUsuario = 20,
+                    PrimerNombre = "Juan",
+                    SedeHabitual = 3
+                });
+
+            _recRepoMock.Setup(r => r.RecomendarPeliculasAsync(20, 3, null, "Apta", null))
+                .ReturnsAsync(new List<PeliculaRecomendadaDTO>
+                {
+                    new()
+                    {
+                        IdPelicula = 2,
+                        Titulo = "Toy Story 5",
+                        Genero = "Animación / Aventura",
+                        DuracionMinutos = 100,
+                        Clasificacion = "Apta",
+                        PrecioMinimo = 18.00m,
+                        ProximoHorario = DateTime.Today.AddHours(14).AddMinutes(30),
+                        NombreCine = "CINERAMA CHIMBOTE"
+                    }
+                });
+
+            _recRepoMock.Setup(r => r.ObtenerHorariosDisponiblesHoyAsync("Toy Story 5", 3))
+                .ReturnsAsync(new List<HorarioDisponibleDTO>
+                {
+                    new()
+                    {
+                        IdFuncion = 101,
+                        IdPelicula = 2,
+                        Titulo = "Toy Story 5",
+                        Cine = "CINERAMA CHIMBOTE",
+                        Ciudad = "Chimbote",
+                        NumeroSala = 2,
+                        Horario = DateTime.Today.AddHours(14).AddMinutes(30),
+                        PrecioUnitario = 21.00m,
+                        AsientosLibres = 160
+                    },
+                    new()
+                    {
+                        IdFuncion = 102,
+                        IdPelicula = 2,
+                        Titulo = "Toy Story 5",
+                        Cine = "CINERAMA CHIMBOTE",
+                        Ciudad = "Chimbote",
+                        NumeroSala = 2,
+                        Horario = DateTime.Today.AddHours(20).AddMinutes(15),
+                        PrecioUnitario = 26.00m,
+                        AsientosLibres = 160
+                    }
+                });
+
+            var resp = await _service.ProcesarConsultaAsync(new WatsonWebhookRequestDTO
+            {
+                Intent = "recomendar_por_plan",
+                Mensaje = "recomendacion para pelicula familiar en la noche 3 personas",
+                UserId = 20
+            });
+
+            Assert.True(resp.Exito);
+            Assert.Equal("recomendar_asiento", resp.IntentDetectado);
+            Assert.Contains("CINERAMA CHIMBOTE", resp.RespuestaTexto);
+            Assert.Contains("20:15", resp.RespuestaTexto);
+            Assert.Contains("3 entradas", resp.RespuestaTexto);
+            Assert.Single(resp.Tarjetas);
+            Assert.Contains("idFuncion=102", resp.Tarjetas[0].UrlAccion);
+        }
     }
 }
