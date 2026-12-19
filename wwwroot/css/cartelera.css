@@ -307,42 +307,136 @@ input[type="date"]::-webkit-calendar-picker-indicator {
         transform: scale(1.05);
     }
 
-.pildora-horario-pocas {
-    flex-direction: column;
-    gap: 3px;
-    border: 1.5px solid #f5c542 !important;
-    box-shadow: 0 0 12px rgba(245, 197, 66, 0.25) !important;
+/* UI/UX REFACTOR: Tarjetas de horario uniformes (Opción A · Cine VIP, 60-30-10 y WCAG AA) */
+@keyframes horarioDotPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.42; transform: scale(0.84); }
 }
 
-.pildora-horario-agotada {
+.horario-vip-card {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
     flex-direction: column;
-    gap: 3px;
-    background-color: #232833 !important;
-    color: rgba(255, 255, 255, 0.45) !important;
-    border: 1px solid var(--cine-border) !important;
-    cursor: not-allowed !important;
-    pointer-events: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 118px;
+    min-height: 62px;
+    padding: 0.55rem 1rem;
+    border-radius: 10px;
+    background-color: var(--cine-surface-2);
+    border: 1px solid #495264;
+    color: var(--cine-text) !important;
+    text-decoration: none !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease, border-color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
 }
 
-.badge-estado-sala {
+    .horario-vip-card:hover {
+        border-color: var(--cine-danger-text);
+        background-color: rgba(200, 35, 51, 0.18);
+        color: #ffffff !important;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+    }
+
+    .horario-vip-card:focus-visible {
+        outline: 2px solid var(--cine-focus-ring);
+        outline-offset: 2px;
+    }
+
+.horario-vip-hora {
+    font-size: 1.02rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    color: var(--cine-text);
+}
+
+.horario-vip-meta {
+    margin-top: 0.18rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--cine-text-muted); /* Ratio 6.9:1 sobre #2b313c */
+}
+
+/* Estado: Pocas butacas (ámbar suave sin ruido cromático rojo+amarillo) */
+.horario-vip-pocas {
+    border-color: rgba(245, 197, 66, 0.55);
+    background: linear-gradient(180deg, rgba(245, 197, 66, 0.09) 0%, var(--cine-surface-2) 100%);
+}
+
+    .horario-vip-pocas:hover {
+        border-color: #ffe082;
+        background: linear-gradient(180deg, rgba(245, 197, 66, 0.18) 0%, var(--cine-surface-2) 100%);
+    }
+
+.horario-vip-meta-pocas {
     display: inline-flex;
     align-items: center;
-    font-size: 0.7rem;
-    font-weight: 700;
-    line-height: 1.1;
-    padding: 0.18rem 0.48rem;
-    border-radius: 999px;
-    white-space: nowrap;
+    gap: 0.35rem;
+    font-weight: 600;
+    color: #ffe082; /* Ratio 10.4:1 sobre #2b313c (WCAG AAA) */
 }
 
-.badge-sala-pocas {
+.horario-vip-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
     background-color: #f5c542;
-    color: #16191e;
+    animation: horarioDotPulse 1.8s ease-in-out infinite;
 }
 
-.badge-sala-agotada {
-    background-color: rgba(255, 255, 255, 0.1);
-    color: rgba(255, 255, 255, 0.65);
+.horario-vip-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background-color: #20252f;
+}
+
+.horario-vip-bar-fill {
+    display: block;
+    height: 100%;
+    background-color: #f5c542;
+}
+
+/* Estado: Agotado (recesivo, con motivo explícito y contraste AA >= 4.5:1) */
+.horario-vip-agotado {
+    background-color: #181c23;
+    border: 1px dashed var(--cine-border-subtle);
+    box-shadow: none;
+    cursor: not-allowed;
+    user-select: none;
+}
+
+    .horario-vip-agotado:hover {
+        border-color: var(--cine-border-subtle);
+        background-color: #181c23;
+        transform: none;
+        box-shadow: none;
+    }
+
+    .horario-vip-agotado .horario-vip-hora,
+    .horario-vip-agotado .horario-vip-meta {
+        color: #8b95a5; /* Ratio 5.3:1 sobre #181c23 */
+    }
+
+@media (max-width: 400px) {
+    .horario-vip-card {
+        min-width: 104px;
+        padding: 0.5rem 0.75rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .horario-vip-card,
+    .horario-vip-dot {
+        transition: none;
+        animation: none;
+    }
 }
 
 .btn-cambiar-cine {

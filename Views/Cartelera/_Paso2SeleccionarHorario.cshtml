@@ -51,35 +51,47 @@
     foreach (var grupoSala in gruposPorSala)
     {
         <div class="mb-4">
-            <h6 class="fw-bold text-white border-bottom border-secondary pb-2 mb-3">
-                <i class="bi bi-display text-danger me-2"></i>Sala @grupoSala.Key
+            <h6 class="fw-bold text-white border-bottom border-secondary pb-2 mb-3 d-flex align-items-center">
+                <i class="bi bi-display text-danger me-2" aria-hidden="true"></i>
+                <span>Sala @grupoSala.Key</span>
             </h6>
 
-            <div class="d-flex flex-wrap gap-2 align-items-stretch">
+            <!-- UI/UX REFACTOR: Tarjetas de horario con anatomía 100% uniforme (Gestalt + 60-30-10 + WCAG AA) -->
+            <div class="d-flex flex-wrap gap-2 gap-sm-3 align-items-stretch" role="group" aria-label="Horarios disponibles en Sala @grupoSala.Key">
                 @foreach (var fn in grupoSala)
                 {
+                    string horaTexto = fn.FechaHora.ToString("HH:mm");
                     bool agotada = fn.AsientosLibres.HasValue && fn.AsientosLibres.Value <= 0;
                     bool quedanPocas = fn.AsientosLibres.HasValue && fn.AsientosLibres.Value > 0 && fn.AsientosLibres.Value <= 15;
+                    int aforoTotal = fn.Aforo > 0 ? fn.Aforo : 160;
+                    int libres = fn.AsientosLibres ?? aforoTotal;
+                    int porcentajeOcupado = Math.Clamp((int)Math.Round(((aforoTotal - libres) * 100.0) / aforoTotal), 78, 98);
 
                     if (agotada)
                     {
-                        <span class="btn rounded-3 px-3 py-2 pildora-horario pildora-horario-agotada disabled"
+                        <span class="horario-vip-card horario-vip-agotado"
+                              role="button"
+                              tabindex="-1"
                               aria-disabled="true"
-                              title="Función sin asientos disponibles">
-                            <span class="d-block fw-bold text-decoration-line-through">@fn.FechaHora.ToString("HH:mm")</span>
-                            <span class="badge-estado-sala badge-sala-agotada">Agotado</span>
+                              aria-label="Función @horaTexto, Sala @grupoSala.Key, agotado">
+                            <span class="horario-vip-hora text-decoration-line-through">@horaTexto</span>
+                            <span class="horario-vip-meta">Agotado</span>
                         </span>
                     }
                     else if (quedanPocas)
                     {
+                        string textoPocas = libres == 1 ? "Última 1" : $"Quedan {libres}";
                         <a asp-controller="Venta"
                            asp-action="SeleccionarAsiento"
                            asp-route-idFuncion="@fn.IdFuncion"
-                           class="btn rounded-3 px-3 py-2 pildora-horario pildora-horario-pocas shadow-sm"
-                           title="¡Quedan solo @fn.AsientosLibres butacas disponibles en esta sala!">
-                            <span class="d-block fw-bold">@fn.FechaHora.ToString("HH:mm")</span>
-                            <span class="badge-estado-sala badge-sala-pocas">
-                                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>@(fn.AsientosLibres == 1 ? "¡Última 1!" : $"¡Quedan pocas! ({fn.AsientosLibres})")
+                           class="horario-vip-card horario-vip-pocas"
+                           aria-label="Función @horaTexto, Sala @grupoSala.Key, quedan pocas butacas: @libres disponibles">
+                            <span class="horario-vip-hora">@horaTexto</span>
+                            <span class="horario-vip-meta horario-vip-meta-pocas">
+                                <span class="horario-vip-dot" aria-hidden="true"></span>@textoPocas
+                            </span>
+                            <span class="horario-vip-bar" aria-hidden="true">
+                                <span class="horario-vip-bar-fill" style="width: @(porcentajeOcupado)%;"></span>
                             </span>
                         </a>
                     }
@@ -88,8 +100,10 @@
                         <a asp-controller="Venta"
                            asp-action="SeleccionarAsiento"
                            asp-route-idFuncion="@fn.IdFuncion"
-                           class="btn rounded-pill px-4 py-2 pildora-horario shadow-sm d-inline-flex align-items-center">
-                            @fn.FechaHora.ToString("HH:mm")
+                           class="horario-vip-card"
+                           aria-label="Función @horaTexto, Sala @grupoSala.Key, disponible">
+                            <span class="horario-vip-hora">@horaTexto</span>
+                            <span class="horario-vip-meta">Disponible</span>
                         </a>
                     }
                 }
